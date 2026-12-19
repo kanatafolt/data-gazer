@@ -17,6 +17,7 @@
   </nav>
   <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
+  <a class="privacy" href="../privacy.html">利用条件とプライバシー</a>
 </div></header>
 <main class="wrap">
   <div class="heading">
@@ -26,7 +27,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新
     </button>
   </div>
-  <div class="source"><a href="https://www.youtube.com/">YouTube</a> の公開動画 · 分類は独自判定（ショート・ライブは推定を含む） · <a href="../privacy.html">利用条件とプライバシー</a></div>
   <nav id="filters" aria-label="ゲーム選択"></nav>
   <div class="bar">
     <div id="tabs">
@@ -38,6 +38,7 @@
     <span id="count"></span>
   </div>
   <div class="tools">
+    <a class="source" href="https://www.youtube.com/" aria-label="動画の提供元 YouTube">YouTube</a>
     <div id="types" role="group" aria-label="表示する動画の種類"></div>
     <button id="edit" hidden>編集</button>
     <div id="views">
@@ -50,10 +51,9 @@
     <a class="back" href="#series">‹ シリーズ一覧に戻る</a>
     <div class="series-heading">
       <h2 tabindex="-1"></h2>
-      <select aria-label="動画の並び順">
-        <option value="new">新しい順</option>
-        <option value="old">古い順</option>
-      </select>
+      <button type="button" id="date-order" aria-label="公開日時を古い順に表示" aria-pressed="false">公開日時
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+      </button>
     </div>
   </div>
   <p role="status">読み込み中…</p>

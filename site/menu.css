@@ -8,7 +8,8 @@ body:has(#site-menu[open]) {overflow:hidden}
 .menu-heading,#site-menu a {display:flex;align-items:center;gap:12px}
 .menu-heading {justify-content:space-between;padding-left:10px}
 #menu-title {font-size:16px;padding:0}
-.menu-pages {flex:1;overflow:auto}
+.menu-pages {flex:1;min-height:48px;overflow:auto}
+.menu-note {margin:0 12px;color:#575972;font-size:13px;line-height:1.7}
 #site-menu a {text-decoration:none;color:inherit;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:700}
 #site-menu a:hover {background:#f5f5fa}
 #site-menu a[aria-current] {background:#f0edff;color:#5538cf}

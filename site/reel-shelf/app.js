@@ -180,7 +180,12 @@ function grid(items, container = results) {
 let detail = null;
 let alignDetail = false;
 let returnSearch = '';
-const order = $('#detail select');
+const order = $('#date-order');
+
+function setOldestFirst(ascending) {
+  order.setAttribute('aria-pressed', String(ascending));
+  order.title = ascending ? '古い順（新しい順に切り替え）' : '新しい順（古い順に切り替え）';
+}
 
 function groupURL(mode, channel, name) {
   return mode + '?' + new URLSearchParams({game:channel.handle, type:activeType, name});
@@ -205,7 +210,7 @@ function navigate() {
     detail = {channel, name, mode};
     activeType = type;
     search.value = '';
-    order.value = 'new';
+    setOldestFirst(false);
   } else {
     if (detail && mode === detail.mode) search.value = returnSearch;
     detail = null;
@@ -459,7 +464,7 @@ function render() {
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
   if (detail) {
-    grid(order.value === 'old' ? [...matches].reverse() : matches);
+    grid(order.ariaPressed === 'true' ? [...matches].reverse() : matches);
     if (panel.dataset.route !== location.hash) {
       panel.dataset.route = location.hash;
       showDetailTabs();
@@ -615,7 +620,11 @@ async function init() {
   setInterval(updateRecent, 30000);
   document.addEventListener('visibilitychange', updateRecent);
   window.onhashchange = navigate;
-  order.onchange = search.oninput = render;
+  order.onclick = () => {
+    setOldestFirst(order.ariaPressed !== 'true');
+    render();
+  };
+  search.oninput = render;
   navigate();
 }
 init().catch(error => {

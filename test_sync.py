@@ -55,6 +55,26 @@ class SyncTests(unittest.TestCase):
             "live",
         )
 
+    def test_shorts_orientation_and_duration(self):
+        example = item("example")
+        example["player"] = {"embedWidth": "405", "embedHeight": "720"}
+        example["snippet"]["publishedAt"] = "2024-10-14T12:00:00Z"
+        self.assertTrue(youtube.likely_short(example, 60, "test"))
+        self.assertFalse(youtube.likely_short(example, 61, "test"))
+        example["snippet"]["publishedAt"] = "2024-10-15T12:00:00Z"
+        self.assertTrue(youtube.likely_short(example, 180, "test"))
+        self.assertFalse(youtube.likely_short(example, 181, "#shorts"))
+        self.assertFalse(youtube.likely_short(example, None, "#shorts"))
+        self.assertEqual(youtube.video(example, "example", {})["type"], "short")
+        self.assertEqual(youtube.video(example, "example", {"label": "video"})["type"], "video")
+        example["player"]["embedWidth"] = "720"
+        self.assertTrue(youtube.likely_short(example, 63, "test"))
+        example["player"]["embedHeight"] = "405"
+        self.assertFalse(youtube.likely_short(example, 63, "#shorts"))
+        del example["player"]
+        self.assertTrue(youtube.likely_short(example, 63, "#Shorts"))
+        self.assertFalse(youtube.likely_short(example, 63, "test"))
+
     @patch("gazer.youtube.api")
     def test_pages_and_absent_private_foreign(self, api):
         foreign = item("c")
@@ -66,6 +86,8 @@ class SyncTests(unittest.TestCase):
         ]
         output = youtube.refresh("example", CHANNEL, {"c": {}, "d": {}, "gone": {}}, True)
         self.assertEqual([v["id"] for v in output], ["a"])
+        self.assertIn("player", api.call_args.kwargs["part"].split(","))
+        self.assertEqual(api.call_args.kwargs["maxWidth"], 720)
         self.assertEqual(api.call_args.kwargs["id"], "a,b,c,d,gone")
 
     @patch("gazer.youtube.api")

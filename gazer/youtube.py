@@ -64,6 +64,21 @@ def thumbnail(snippet):
     return next((sizes[k]["url"] for k in ("high", "medium", "default") if k in sizes), None)
 
 
+def likely_short(item, seconds, title):
+    """Use the documented player dimensions as a proxy for video orientation."""
+    snippet = item["snippet"]
+    # YouTube uses upload date. Only public release date is available here.
+    limit = 180 if snippet["publishedAt"][:10] >= "2024-10-15" else 60
+    if not seconds or seconds > limit:
+        return False
+    player = item.get("player", {})
+    width = int(player.get("embedWidth") or 0)
+    height = int(player.get("embedHeight") or 0)
+    if width > 0 and height > 0:
+        return height >= width
+    return bool(re.search(r"#shorts?\b", title + " " + snippet.get("description", ""), re.I))
+
+
 def video(item, game, old):
     s = item["snippet"]
     localized = s.get("localized", {})
@@ -77,11 +92,7 @@ def video(item, game, old):
         kind = label
     elif live or state in ("live", "upcoming"):
         kind = "live"
-    elif (
-        seconds
-        and seconds <= 180
-        and re.search(r"#shorts?\b", title + " " + s.get("description", ""), re.I)
-    ):
+    elif likely_short(item, seconds, title):
         kind = "short"
     else:
         kind = "video" if seconds else "unknown"
@@ -116,7 +127,8 @@ def refresh(game, channel, existing, full):
         batch = targets[i : i + 50]
         response = api(
             "videos",
-            part="snippet,contentDetails,status,liveStreamingDetails",
+            part="snippet,contentDetails,status,liveStreamingDetails,player",
+            maxWidth=720,  # Required for player.embedWidth and player.embedHeight.
             id=",".join(batch),
             hl="ja",
             maxResults=50,

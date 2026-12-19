@@ -33,7 +33,7 @@ FROM official_videos ORDER BY published DESC LIMIT 20;
 ~~~
 
 - 公開日時は snippet.publishedAt、再生時間は contentDetails.duration を使用します。日本語のローカライズを優先します。公開日時と実際の配信開始時刻は別です。長さ未確定なら「--:--」です。
-- 公開 [video リソース](https://developers.google.com/youtube/v3/docs/videos) に Shorts 専用フラグはありません。移行済みは旧分類を引き継ぎます。新規はライブ関連情報を優先し、180秒以下でタイトルまたは説明に #shorts か #short があるものをショートと推定します。タグなしのショートやプレミア公開は誤判定し得ます。長さ不明で分類できないものは未判定です。
+- 公開 [video リソース](https://developers.google.com/youtube/v3/docs/videos) に Shorts 専用フラグはありません。移行済みは旧分類を引き継ぎます。新規はライブ関連情報を優先します。次に [Shorts の条件](https://support.google.com/youtube/answer/15424877?hl=ja) を参考に、2024年10月15日以降は180秒以内、それより前は60秒以内の動画に限り、正方形または縦長をショートと推定します。videos.list で maxWidth を指定し、player.embedWidth と player.embedHeight を参照します。寸法が欠けた場合のみタイトルと説明の #shorts または #short で補います。プレーヤーの寸法と公開日時を使うため、実際の映像比率やアップロード日との差、音楽チャンネルの特例、プレミア公開などで誤判定し得ます。長さ不明で分類できないものは未判定です。
 - [シリーズ条件](gazer/series.py)、[キャラ辞書](shared/characters.json)、[個人PVからの登録規則](gazer/discover.py) はゲームID単位です。キャラ別では声優メッセージなどを除外します。シリーズは1件、キャラは複数を指定できます。手動指定が最優先です。
 - Git にはアプリ、ゲーム表示名、分類ルール、合成テストのみを置きます。旧リポジトリの移行用読み込みは終了しました。旧サイト・旧履歴・旧Actionsは独立しています。
 

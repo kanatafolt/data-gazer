@@ -41,7 +41,11 @@ FROM official_videos ORDER BY published DESC LIMIT 20;
 
 Cloudflare の D1 → data-gazer-official → Console で操作します。
 
+**動画の振り分け**　編集を開いたときとゲームを変えたときの絞り込みは「未分類」です。シリーズの振り分け先は手動の表示順の先頭です。動画が0件のシリーズも選べます。
+
 **分類編集**　シリーズ別・キャラ別の「編集」から分類名、条件、並び順、動画別の割り当てを変更できます。「自動に戻す」で指定を外せます。変更は保存までタブ内にだけあります。下記で管理用キーを取得し、公開サイトの「D1に保存」で入力します。GitHub トークンや Cloudflare トークンは入力しないでください。編集キーを知る人は全分類を変更できます。結果を共有せず、必要時は再発行してください。
+
+**入力を省く**　自分専用の端末で「このブラウザで90日間、入力を省く」をオンにして保存すると、次からは公開の確認だけで保存できます。編集キー本体は保存しません。Worker が発行する編集用トークンをブラウザの localStorage に、照合用ハッシュと有効期限を D1 に保存します。期限は発行から90日で、自動延長しません。同じブラウザプロファイルの利用者や同じオリジン（kanatafolt.github.io）のスクリプトが使用できるため、共有端末ではオフにしてください。左メニューの「このブラウザの編集認証を解除」で失効し、キーを再発行すると全端末で失効します。ブラウザのデータ消去だけではコピー済みのトークンは無効になりません。
 
 ~~~sql
 SELECT editor_key FROM settings WHERE id=1;
@@ -67,7 +71,7 @@ UPDATE channels SET position=50, revision=lower(hex(randomblob(8))) WHERE game='
 
 [Deploy Data Gazer](.github/workflows/pages.yml) は main の push または手動実行でテストし、D1 を初期化して Worker と GitHub Pages を公開します。成功後に収集します。Pages の Source は GitHub Actions を選びます。必要な Actions Secrets は YOUTUBE_DATA_API_KEY、CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_API_TOKEN です。Cloudflare では D1 と Workers Scripts の編集、Account Settings の読み取りを使用します。無料プランで実行し、課金プランへの変更は行いません。
 
-Pages の配布物は静的ファイルだけです。従来の JSON の取得先は [Worker](https://data-gazer-official.kanatafolt-data-gazer.workers.dev/versions.json) 配下の /versions.json、/feed.json、/short.json、/live.json に移りました。いずれも公開情報で no-store を指定します。分類編集だけが認証必須です。ページ表示時・1分以上経過後のタブ復帰時・更新ボタンで版を確認します。保存時は版の一致も検証します。
+Pages の配布物は静的ファイルだけです。従来の JSON の取得先は [Worker](https://data-gazer-official.kanatafolt-data-gazer.workers.dev/versions.json) 配下の /versions.json、/feed.json、/short.json、/live.json に移りました。いずれも公開情報で no-store を指定します。分類の保存と認証解除には認証が必要です。ページ表示時・1分以上経過後のタブ復帰時・更新ボタンで版を確認します。保存時は版の一致も検証します。
 
 Python 3.12 と Node.js 24 の標準ライブラリでテストします。
 

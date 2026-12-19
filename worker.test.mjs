@@ -35,16 +35,44 @@ test('D1 read, authenticated edit, stale revision and independent expiration', a
   assert.deepEqual(await get('short'),{example0:[],example1:[]})
   const data={example0:structuredClone(tables),example1:tables}
   data.example0.characters.lists.push(['key','name'])
-  const put = key=>worker.fetch(new Request('https://example.org/catalog',{
-    method:'PUT',headers:{Authorization:'Bearer '+key},body:JSON.stringify({data,sha})
+  const put = (key,revision=sha,remember=false)=>worker.fetch(new Request('https://example.org/catalog',{
+    method:'PUT',headers:{Authorization:'Bearer '+key},body:JSON.stringify({data,sha:revision,remember})
   }),env)
   assert.equal((await put('0'.repeat(64))).status,403)
   const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
   const response=await put(key)
   assert.equal(response.status,200)
-  assert.equal((await response.json()).sha,(await get('versions')).catalog)
+  const saved = await response.json()
+  assert.equal(saved.sha,(await get('versions')).catalog)
+  assert.equal(saved.session,undefined)
   assert.equal((await put(key)).status,409)
   assert.deepEqual((await get('feed')).map(c=>c.tables),Object.values(data))
+  const issue = async () => {
+    const res = await put(key,(await get('versions')).catalog,true)
+    assert.equal(res.status,200)
+    const {session} = await res.json()
+    assert.match(session.token,/^rs1_[0-9a-f]{64}$/)
+    assert.notEqual(session.token.slice(4),key)
+    assert.ok(Math.abs(session.expires-Date.now()/1000-90*86400)<5)
+    return session.token
+  }
+  const session = await issue()
+  assert.equal((await put(session,(await get('versions')).catalog)).status,200)
+  assert.equal((await put('rs1_'+'0'.repeat(64))).status,403)
+  const revoke = await worker.fetch(new Request('https://example.org/session',{
+    method:'DELETE',headers:{Authorization:'Bearer '+session}
+  }),env)
+  assert.equal(revoke.status,204)
+  assert.equal((await put(session)).status,403)
+  const expired = await issue()
+  db.exec('UPDATE editor_sessions SET expires=unixepoch()')
+  assert.equal((await put(expired)).status,403)
+  await worker.scheduled({},env)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM editor_sessions').get().n,0)
+  const revoked = await issue()
+  db.exec("UPDATE settings SET editor_key=lower(hex(randomblob(32)))")
+  assert.equal((await put(revoked)).status,403)
+  assert.equal((await put(key)).status,403)
   db.exec('UPDATE channels SET full_check=unixepoch()-20*86400')
   assert.deepEqual(await get('feed'),[])
   await worker.scheduled({},env)

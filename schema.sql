@@ -40,3 +40,10 @@ CREATE VIEW IF NOT EXISTS official_videos AS
          j.value->>'thumbnail_url' AS thumbnail_url, j.value AS metadata
   FROM blocks JOIN channels USING(game), json_each(payload) j
   WHERE full_check>unixepoch()-20*86400;
+CREATE TABLE IF NOT EXISTS editor_sessions (
+  digest TEXT PRIMARY KEY, expires INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS revoke_editor_sessions AFTER UPDATE OF editor_key ON settings
+BEGIN
+  DELETE FROM editor_sessions;
+END;

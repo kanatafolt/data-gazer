@@ -194,6 +194,10 @@ dialog button:disabled {opacity:.45;cursor:default}
 #auth {width:min(440px,94vw);line-height:1.7}
 #auth h3 {margin-bottom:12px}
 #auth p {text-align:left;margin:14px 0}
+#auth label {width:auto;padding:10px 0 4px;background:none;color:inherit;cursor:pointer}
+#remember {margin:0;width:18px;height:18px;accent-color:var(--accent)}
+#auth small {display:block;color:#575972}
+#forget-session {padding:10px;height:auto}
 #auth output {display:block;margin:12px 0}
 #auth .edit-line {justify-content:flex-end}
 @media(max-width:540px){

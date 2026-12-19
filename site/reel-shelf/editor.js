@@ -35,7 +35,50 @@ function compileRules(defaults, table, characters) {
     [...new Set((normalize(video.title).match(matcher) || []).map(name => aliases.get(name)))];
 }
 
-// Only the explicit save action sends data. Keep drafts and credentials off disk.
+// Store only an opt-in, expiring session, never the administrator key or drafts.
+const sessionKey = 'data-gazer.reel-shelf.editor.v1';
+
+function storedSession() {
+  try {
+    const session = JSON.parse(localStorage.getItem(sessionKey));
+    if (/^rs1_[0-9a-f]{64}$/.test(session?.token) && session.expires * 1000 > Date.now()) {
+      return session.token;
+    }
+    if (session) localStorage.removeItem(sessionKey);
+  } catch { /* Browser storage may be disabled. */ }
+  return null;
+}
+
+function updateSessionMenu() {
+  $('#forget-session').hidden = !storedSession();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const forget = $('#forget-session');
+  updateSessionMenu();
+  window.addEventListener('storage', updateSessionMenu);
+  $('#menu-open').addEventListener('click', updateSessionMenu);
+  forget.onclick = async () => {
+    const token = storedSession();
+    if (!token) return updateSessionMenu();
+    forget.disabled = true;
+    try {
+      const response = await fetch(apiBase + '/session', {
+        method:'DELETE', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+        headers:{Authorization:'Bearer ' + token}
+      });
+      if (!response.ok) throw Error();
+      if (storedSession() === token) localStorage.removeItem(sessionKey);
+      updateSessionMenu();
+    } catch {
+      alert('編集認証を解除できませんでした。接続を確認して再試行してください。');
+    } finally {
+      forget.disabled = false;
+    }
+  };
+});
+
+
 function openEditor(initial, characters, initialName) {
   const editor = $('#editor'), auth = $('#auth');
   const game = $('#edit-game'), list = $('#edit-list');
@@ -65,13 +108,13 @@ function openEditor(initial, characters, initialName) {
   game.replaceChildren(...feed.map(c => new Option(c.name, c.handle)));
   game.value = initial.handle;
 
-  function selectGame(id) {
+  function selectGame(id = null) {
     table = draft[game.value][key];
     const channel = feed.find(c => c.handle === game.value);
     definitions = channel.rules?.[key] || {};
     videos = channel.videos.filter(v => v.type === activeType && (!characters || inCharacterView(v)));
     find.value = '';
-    scope.value = 'all';
+    scope.value = 'none';
     refresh(id);
   }
 
@@ -85,7 +128,8 @@ function openEditor(initial, characters, initialName) {
     recount();
     validate();
     list.replaceChildren(...visible.map(([k,name]) => new Option(name + '（' + (counts.get(k) || 0) + ' 本）', k)));
-    if (visible.some(([k]) => k === id)) list.value = id;
+    const selected = visible.findIndex(([k]) => k === id);
+    list.selectedIndex = selected < 0 ? 0 : selected;
     if (inRules()) drawRules(keepPosition);
     else drawVideos(keepPosition);
   }
@@ -233,7 +277,7 @@ function openEditor(initial, characters, initialName) {
       const item = visible[index];
       table.lists.splice(table.lists.indexOf(item), 1);
       table.lists.splice(dest, 0, item);
-      refresh(list.value, true);
+      refresh(null, true);
       panel.children[target].querySelector('.grip').focus({preventScroll:true});
     }
     grip.onkeydown = e => {
@@ -388,35 +432,64 @@ function openEditor(initial, characters, initialName) {
     row.scrollIntoView({block:'nearest'});
   };
 
+  let session;
+  function showCredential(token) {
+    session = token;
+    $('#key-entry').hidden = !!session;
+    $('#session-info').hidden = !session;
+    $('#remember').checked = false;
+  }
   $('#publish').onclick = () => {
+    showCredential(storedSession());
     $('#save-status').textContent = '';
     auth.showModal();
   };
   $('#cancel').onclick = () => auth.close();
-  auth.onclose = () => { $('#token').value = ''; };
+  auth.onclose = () => { $('#token').value = ''; session = null; };
   auth.oncancel = e => { if ($('#commit').disabled) e.preventDefault(); };
   $('#commit').onclick = async () => {
-    const token = $('#token').value.trim();
+    const token = session || $('#token').value.trim();
+    const remember = !session && $('#remember').checked;
     $('#token').value = '';
     const status = $('#save-status');
-    if (!/^[0-9a-f]{64}$/.test(token)) {
+    if (!session && !/^[0-9a-f]{64}$/.test(token)) {
       status.textContent = '編集キーを入力してください。';
       return;
     }
-    $('#commit').disabled = $('#cancel').disabled = true;
+    $('#remember').disabled = $('#commit').disabled = $('#cancel').disabled = true;
     status.textContent = '保存中…';
-    let sha;
+    let saved;
+    let message = 'D1 に保存し、公開しました。';
     try {
-      sha = await saveCatalog(draft, feed[0].catalogSha, token);
+      saved = await saveCatalog(draft, feed[0].catalogSha, token, remember);
     } catch (error) {
+      if (error.status === 403 && session) {
+        try {
+          if (storedSession() === session) localStorage.removeItem(sessionKey);
+        } catch { /* Manual entry still works. */ }
+        showCredential(null);
+        updateSessionMenu();
+        $('#token').focus();
+        status.textContent = '認証が失効しました。編集キーを再入力してください。';
+        return;
+      }
       status.textContent = error.message;
       return;
     } finally {
-      $('#commit').disabled = $('#cancel').disabled = false;
+      $('#remember').disabled = $('#commit').disabled = $('#cancel').disabled = false;
+    }
+    if (remember) {
+      try {
+        if (!saved.session) throw Error();
+        localStorage.setItem(sessionKey, JSON.stringify(saved.session));
+        updateSessionMenu();
+      } catch {
+        message += ' このブラウザには認証情報を保存できませんでした。';
+      }
     }
     for (const c of feed) {
       c.tables = draft[c.handle];
-      c.catalogSha = sha;
+      c.catalogSha = saved.sha;
     }
     applyCatalog();
     if (detail) {
@@ -432,19 +505,20 @@ function openEditor(initial, characters, initialName) {
     auth.close();
     editor.close();
     render();
-    statusLine.textContent = 'D1 に保存し、公開しました。';
+    statusLine.textContent = message;
   };
   editor.showModal();
-  selectGame(initial.tables[key].lists.find(([,name]) => name === initialName)?.[0]);
+  selectGame(characters ? initial.tables[key].lists.find(([,name]) => name === initialName)?.[0] : null);
 }
 
-async function saveCatalog(data, sha, token) {
+async function saveCatalog(data, sha, token, remember) {
   const response = await fetch(apiBase + '/catalog', {
     method:'PUT', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
     headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
-    body:JSON.stringify({data, sha})
+    body:JSON.stringify({data, sha, remember})
   }).catch(() => { throw Error('通信に失敗しました。保存状況を確認してください。'); });
+  if (response.status === 403) throw Object.assign(Error('編集キーが正しくありません。'), {status:403});
   if (response.status === 409) throw Error('他の更新がありました。再読み込みして編集し直してください。');
   if (!response.ok) throw Error('保存失敗（' + response.status + '）。編集キーと入力内容を確認してください。');
-  return (await response.json()).sha;
+  return response.json();
 }

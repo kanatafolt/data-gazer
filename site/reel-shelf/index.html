@@ -104,8 +104,13 @@
 </dialog>
 <dialog id="auth" aria-labelledby="save-title">
   <h3 id="save-title">変更を公開</h3>
-  <p>分類と手動指定を公開します。管理者用の編集キーを入力してください。キーはブラウザに保存しません。</p>
-  <input id="token" type="password" autocomplete="off" aria-label="編集キー" placeholder="編集キー">
+  <div id="key-entry">
+    <p>分類と手動指定を公開します。編集キーを入力してください。</p>
+    <input id="token" type="password" autocomplete="off" aria-label="編集キー" placeholder="編集キー">
+    <label for="remember"><input type="checkbox" id="remember">このブラウザで90日間、入力を省く</label>
+    <small>このブラウザを使える人は誰でも編集できます。共有端末ではオフにしてください。</small>
+  </div>
+  <p id="session-info" hidden>このブラウザは認証済みです。分類と手動指定を公開します。</p>
   <output id="save-status" aria-live="polite"></output>
   <div class="edit-line"><button id="cancel">キャンセル</button><button id="commit">保存して公開</button></div>
 </dialog>

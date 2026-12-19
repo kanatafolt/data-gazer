@@ -1,6 +1,6 @@
 const headers = {
   'Access-Control-Allow-Origin': 'https://kanatafolt.github.io',
-  'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Cache-Control': 'private, no-store',
   'Content-Type': 'application/json; charset=utf-8',
@@ -10,14 +10,36 @@ const reply = (data, status=200) => new Response(data, {headers, status})
 const active = 'full_check > unixepoch()-20*86400'
 const version = "SELECT coalesce(group_concat(revision,''),'') AS revision FROM (SELECT revision FROM channels WHERE "+active+" ORDER BY position,game)"
 
+// Only a digest of each random browser credential lives in D1.
+async function sessionDigest(token) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)))
+}
+
+function sessionToken(request) {
+  return /^Bearer (rs1_[0-9a-f]{64})$/.exec(request.headers.get('Authorization') || '')?.[1]
+}
+
+async function issueSession(db, key) {
+  const token = 'rs1_' + crypto.randomUUID().replaceAll('-','') + crypto.randomUUID().replaceAll('-','')
+  const row = await db.prepare(`INSERT INTO editor_sessions(digest,expires)
+    SELECT ?,unixepoch()+90*86400 FROM settings WHERE editor_key=? RETURNING expires`)
+    .bind(await sessionDigest(token),key).first()
+  return row && {token, expires:row.expires}
+}
+
 async function save(request, db) {
-  const key = request.headers.get('Authorization') || ''
-  if (!/^Bearer [a-f0-9]{64}$/.test(key) ||
-      !await db.prepare('SELECT 1 FROM settings WHERE editor_key=?').bind(key.slice(7)).first())
+  const key = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('Authorization') || '')?.[1]
+  const token = sessionToken(request)
+  if (token) {
+    if (!await db.prepare('SELECT 1 FROM editor_sessions WHERE digest=? AND expires>unixepoch()')
+        .bind(await sessionDigest(token)).first()) return reply(null,403)
+  } else if (!key || !await db.prepare('SELECT 1 FROM settings WHERE editor_key=?').bind(key).first()) {
     return reply(null,403)
+  }
   const text = await request.text()
   if (text.length > 250000) return reply(null,413)
-  const {sha, data} = JSON.parse(text)
+  const {sha, data, remember} = JSON.parse(text)
   const {results} = await db.prepare("SELECT game,meta FROM channels WHERE "+active+" ORDER BY position,game").all()
   const changes = {}
   for (const {game, meta} of results) {
@@ -42,12 +64,21 @@ async function save(request, db) {
   const result = await db.prepare(`UPDATE channels SET catalog=(SELECT value FROM json_each(?) WHERE key=game),
     revision=? WHERE ${active} AND (${version})=?`).bind(JSON.stringify(changes),next,sha).run()
   if (!result.meta.changes) return reply(null,409)
-  return reply(JSON.stringify({sha:next.repeat(result.meta.changes)}))
+  const saved = {sha:next.repeat(result.meta.changes)}
+  // A session failure must not report a committed edit as failed.
+  if (key && remember === true) saved.session = await issueSession(db,key).catch(()=>null)
+  return reply(JSON.stringify(saved))
 }
 
 async function serve(request, db) {
   const path = new URL(request.url).pathname
   if (request.method === 'OPTIONS') return reply(null,204)
+  if (path === '/session' && request.method === 'DELETE') {
+    const token = sessionToken(request)
+    if (!token) return reply(null,403)
+    await db.prepare('DELETE FROM editor_sessions WHERE digest=?').bind(await sessionDigest(token)).run()
+    return reply(null,204)
+  }
   if (path === '/catalog' && request.method === 'PUT') return save(request,db)
   if (request.method !== 'GET') return reply(null,405)
   if (path === '/versions.json') {
@@ -76,6 +107,7 @@ async function serve(request, db) {
 export default {
   async scheduled(event, env) {
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM editor_sessions WHERE expires<=unixepoch()'),
       env.DB.prepare('DELETE FROM channels WHERE full_check<=unixepoch()-20*86400'),
       env.DB.prepare('DELETE FROM pending WHERE created<=unixepoch()-7*86400'),
       env.DB.prepare('DELETE FROM staging WHERE created<=unixepoch()-3600')

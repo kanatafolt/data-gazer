@@ -240,7 +240,7 @@ function applyCatalog() {
   for (const channel of feed) {
     if (!channel.tables) continue;
     const maps = Object.fromEntries(Object.entries(channel.tables).map(([key, t]) => [key, new Map(t.lists)]));
-    // A locally saved edit may be newer than the static short/live files.
+    // Recompute with the latest D1 catalog, including newly loaded formats.
     const updates = new Map([...Object.keys(channel.tables)].map(kind =>
       [kind, compileRules(channel.rules[kind], channel.tables[kind], kind === 'characters')]));
     for (const v of channel.videos) {
@@ -549,10 +549,6 @@ async function checkUpdates(manual = false) {
   const types = ['short','live'].filter(k => loaded.has(k));
   try {
     const next = await readVersions();
-    // A save is visible in this tab before the Pages deployment finishes.
-    if (versions && versions.catalog !== sha && next.catalog === versions.catalog) {
-      return announce('公開待ちです');
-    }
     const changed = key => next[key] !== versions?.[key];
     const extra = types.filter(changed);
     if (!changed('feed') && !extra.length) {

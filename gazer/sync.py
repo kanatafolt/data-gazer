@@ -43,14 +43,19 @@ def publish(db, row, channel, now, full):
     snippet = channel["snippet"]
     meta = dict(handle=snippet.get("customUrl", channel["id"]), channelId=channel["id"],
                 name=GAMES.get(game, snippet["title"]), title=snippet["title"],
-                icon=youtube.thumbnail(snippet), videos=videos)
+                icon=youtube.thumbnail(snippet))
     # Classifiers are keyed by game, independent of mutable YouTube handles.
     feed = dict(handle=game, videos=videos)
     tables = json.loads(row["catalog"])
     prune(game, tables, videos)
     complete_catalog([feed], {game:tables})
     meta["rules"] = feed["rules"]
-    del meta["videos"]
+    if (row.get("revision") and old == {v["id"]:v for v in videos}
+            and meta == json.loads(row["meta"]) and tables == json.loads(row["catalog"])):
+        if full:
+            db.query("UPDATE channels SET full_check=? WHERE game=? AND revision=?", now, game, row["revision"])
+        print(game, len(videos), "verified" if full else "unchanged", flush=True)
+        return
     revision = secrets.token_hex(8)
     blocks = []
     for kind in ("feed", "short", "live"):
@@ -78,18 +83,33 @@ def main():
     now = int(time.time())
     db.query("DELETE FROM staging WHERE created<=unixepoch()-3600")
     db.query("DELETE FROM channels WHERE full_check<=unixepoch()-20*86400")
-    rows = db.query("SELECT game,cid,position,revision,full_check,catalog FROM channels ORDER BY position")
+    db.query("DELETE FROM pending WHERE created<=unixepoch()-7*86400")
+    rows = db.query("SELECT game,cid,position,revision,full_check,catalog,meta FROM channels ORDER BY position")
+    rows.extend(db.query("SELECT game,target,position,'{}' AS catalog,0 AS full_check FROM pending"))
+    if not rows:
+        raise RuntimeError("No active channels. Check expiry and pending registrations.")
     failed = 0
     for row in rows:
         try:
-            items = youtube.api("channels", part="snippet,contentDetails,status", hl="ja", id=row["cid"])["items"]
+            target = row.get("target") or row["cid"]
+            selector = {"forHandle":target} if target.startswith("@") else {"id":target}
+            items = youtube.api("channels", part="snippet,contentDetails,status", hl="ja", **selector)["items"]
             if not items or items[0]["status"]["privacyStatus"] != "public":
-                db.query("DELETE FROM channels WHERE game=?",row["game"])
+                if "target" in row:
+                    db.query("DELETE FROM pending WHERE game=?",row["game"])
+                    failed += 1
+                else:
+                    db.query("DELETE FROM channels WHERE game=?",row["game"])
                 print(row["game"], "unavailable")
                 continue
-            assert items[0]["id"] == row["cid"]
+            if "target" in row:
+                row["cid"] = items[0]["id"]
+            if items[0]["id"] != row["cid"]:
+                raise ValueError("Mismatched channel")
             full = now-row["full_check"] >= DAY or os.getenv("FULL") == "true"
             publish(db,row,items[0],now,full)
+            if "target" in row:
+                db.query("DELETE FROM pending WHERE game=?",row["game"])
         except Exception as exc:
             failed += 1
             print("::error::",row["game"],type(exc).__name__, getattr(exc,"code",""),flush=True)

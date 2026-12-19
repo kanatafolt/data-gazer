@@ -8,7 +8,7 @@ const headers = {
 }
 const reply = (data, status=200) => new Response(data, {headers, status})
 const active = 'full_check > unixepoch()-20*86400'
-const version = "SELECT coalesce(group_concat(revision,''),'') FROM (SELECT revision FROM channels WHERE "+active+" ORDER BY position,game)"
+const version = "SELECT coalesce(group_concat(revision,''),'') AS revision FROM (SELECT revision FROM channels WHERE "+active+" ORDER BY position,game)"
 
 async function save(request, db) {
   const key = request.headers.get('Authorization') || ''
@@ -51,8 +51,7 @@ async function serve(request, db) {
   if (path === '/catalog' && request.method === 'PUT') return save(request,db)
   if (request.method !== 'GET') return reply(null,405)
   if (path === '/versions.json') {
-    const rev = await db.prepare(version).first()
-    const id = Object.values(rev)[0]
+    const id = await db.prepare(version).first('revision')
     return reply(JSON.stringify({feed:id,short:id,live:id,catalog:id}))
   }
   const kind = /^\/(feed|short|live)\.json$/.exec(path)?.[1]
@@ -78,6 +77,7 @@ export default {
   async scheduled(event, env) {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM channels WHERE full_check<=unixepoch()-20*86400'),
+      env.DB.prepare('DELETE FROM pending WHERE created<=unixepoch()-7*86400'),
       env.DB.prepare('DELETE FROM staging WHERE created<=unixepoch()-3600')
     ])
   },

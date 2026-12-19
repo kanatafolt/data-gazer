@@ -130,12 +130,8 @@ function openEditor(initial, characters, initialName) {
         thumb.alt = '';
         thumb.loading = 'lazy';
         thumb.decoding = 'async';
-        const base = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id);
-        thumb.onerror = () => {
-          thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
-          thumb.src = base + '/hqdefault.jpg';
-        };
-        thumb.src = base + '/mqdefault.jpg';
+        thumb.onerror = () => { thumb.style.visibility = 'hidden'; };
+        if (v.thumbnail_url) thumb.src = v.thumbnail_url;
         label.append(checkbox, thumb, text);
         row.append(label);
         if (manual) {
@@ -404,7 +400,7 @@ function openEditor(initial, characters, initialName) {
     $('#token').value = '';
     const status = $('#save-status');
     if (!/^[0-9a-f]{64}$/.test(token)) {
-      status.textContent = '編集キー を入力してください。';
+      status.textContent = '編集キーを入力してください。';
       return;
     }
     $('#commit').disabled = $('#cancel').disabled = true;
@@ -419,13 +415,6 @@ function openEditor(initial, characters, initialName) {
       $('#commit').disabled = $('#cancel').disabled = false;
     }
     for (const c of feed) {
-      const before = c.tables[key], after = draft[c.handle][key];
-      const deleted = !characters && after.lists.some(([id,n]) =>
-        n === null && before.lists.some(([k,old]) => k === id && old !== null));
-      if (deleted || JSON.stringify(before.conditions) !== JSON.stringify(after.conditions)) {
-        c.editedKinds ??= new Set();
-        c.editedKinds.add(key);
-      }
       c.tables = draft[c.handle];
       c.catalogSha = sha;
     }

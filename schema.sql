@@ -29,3 +29,14 @@ BEGIN
   INSERT INTO blocks SELECT NEW.game,kind,part,payload FROM staging WHERE revision=NEW.revision;
   DELETE FROM staging WHERE revision=NEW.revision;
 END;
+CREATE TABLE IF NOT EXISTS pending (
+  game TEXT PRIMARY KEY, target TEXT UNIQUE NOT NULL, position INTEGER NOT NULL,
+  created INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE VIEW IF NOT EXISTS official_videos AS
+  SELECT game, j.value->>'id' AS video_id, j.value->>'date' AS published,
+         j.value->>'type' AS video_type, j.value->>'duration' AS duration_seconds,
+         j.value->>'title' AS title, j.value->>'description_preview' AS description_preview,
+         j.value->>'thumbnail_url' AS thumbnail_url, j.value AS metadata
+  FROM blocks JOIN channels USING(game), json_each(payload) j
+  WHERE full_check>unixepoch()-20*86400;

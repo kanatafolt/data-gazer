@@ -1,6 +1,5 @@
 from pathlib import Path
 import json
-"""Game-specific character aliases. Manual video IDs take priority."""
 import re
 import unicodedata
 from functools import lru_cache
@@ -39,6 +38,6 @@ def alias_pattern(aliases):
     return re.compile("|".join(patterns) or "(?!)")
 
 
-def characters(handle, video_id, title):
+def characters(handle, title):
     regex, names = matcher(handle)
     return list(dict.fromkeys(names[m[0]] for m in regex.finditer(normalize(title))))

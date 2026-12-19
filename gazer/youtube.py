@@ -77,7 +77,7 @@ def video(item, game, old):
                   duration=seconds, thumbnail_url=thumbnail(s), description_preview=preview or None,
                   state=state if state != "none" else None, language=s.get("defaultAudioLanguage"),
                   categoryId=s.get("categoryId"), series=category(game, kind, title),
-                  characters=characters(game, item["id"], title))
+                  characters=characters(game, title))
     for key in ("scheduledStartTime", "actualStartTime", "actualEndTime"):
         result[key] = live.get(key)
     return {k:v for k,v in result.items() if v is not None}

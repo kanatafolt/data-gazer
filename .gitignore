@@ -1,0 +1,8 @@
+_site/
+__pycache__/
+.env*
+.wrangler/
+*.sqlite*
+*.jsonl
+.legacy/
+node_modules/

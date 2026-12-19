@@ -1,0 +1,28 @@
+name: Check service access
+on: [push, workflow_dispatch]
+permissions: {}
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check read access without logging API data
+        env:
+          YT: ${{ secrets.YOUTUBE_DATA_API_KEY }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request as http
+          base = 'https://api.cloudflare.com/client/v4/accounts/' + os.environ['ACCOUNT']
+          failed = False
+          for name, url, headers in [
+              ('YouTube', 'https://www.googleapis.com/youtube/v3/videos?part=id&chart=mostPopular&maxResults=1', {'X-Goog-Api-Key': os.environ['YT']}),
+              *[(path, base + path, {'Authorization': 'Bearer ' + os.environ['CF']}) for path in ('/d1/database', '/workers/subdomain', '/workers/scripts')]]:
+              try:
+                  print(name, http.urlopen(http.Request(url, headers=headers), timeout=15).status)
+              except http.HTTPError as e:
+                  print(name, e.code)
+                  failed = True
+          raise SystemExit(failed)
+          PY

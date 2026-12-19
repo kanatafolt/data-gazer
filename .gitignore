@@ -6,3 +6,4 @@ __pycache__/
 *.jsonl
 .legacy/
 node_modules/
+endpoint.txt

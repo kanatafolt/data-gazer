@@ -1,5 +1,6 @@
 from pathlib import Path
 from urllib.error import HTTPError
+import sqlite3
 
 from .cloud import NAME, Store, cf, database, encode
 
@@ -7,9 +8,13 @@ from .cloud import NAME, Store, cf, database, encode
 def main():
     uuid = database(create=True)
     db = Store(uuid)
-    for sql in Path("schema.sql").read_text().split(";"):
-        if sql.strip():
+    sql = ""
+    for line in Path("schema.sql").read_text().splitlines(True):
+        sql += line
+        if sqlite3.complete_statement(sql):
             db.query(sql)
+            sql = ""
+    assert not sql.strip()
     print("D1 ready")
     try:
         sub = cf("/workers/subdomain")["subdomain"]

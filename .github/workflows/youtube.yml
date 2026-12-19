@@ -1,0 +1,42 @@
+name: Sync YouTube
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      refresh_previews:
+        description: Refresh all videos and previews
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Deploy Data Gazer"]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: data-gazer
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Read initial settings only for migration
+        run: |
+          mkdir .legacy
+          curl --fail --silent --show-error --location https://codeload.github.com/kanatafolt/rss-feed-archive/tar.gz/c12b0cc856bd0219ade3d144376466a678e158ae | tar xz -C .legacy --strip-components=1
+      - run: python -m gazer.sync
+        env:
+          FULL: ${{ inputs.refresh_previews }}
+          YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

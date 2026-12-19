@@ -12,3 +12,20 @@ CREATE TABLE IF NOT EXISTS blocks (
   kind TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL,
   PRIMARY KEY (game,kind,part)
 );
+CREATE TABLE IF NOT EXISTS staging (
+  revision TEXT NOT NULL, kind TEXT NOT NULL, part INTEGER NOT NULL,
+  payload TEXT NOT NULL, created INTEGER NOT NULL DEFAULT (unixepoch()),
+  PRIMARY KEY(revision,kind,part)
+);
+-- Install a complete set of blocks in the same transaction as its metadata.
+CREATE TRIGGER IF NOT EXISTS publish_blocks AFTER UPDATE OF checked ON channels
+BEGIN
+  DELETE FROM blocks WHERE game=NEW.game;
+  INSERT INTO blocks SELECT NEW.game,kind,part,payload FROM staging WHERE revision=NEW.revision;
+  DELETE FROM staging WHERE revision=NEW.revision;
+END;
+CREATE TRIGGER IF NOT EXISTS initial_blocks AFTER INSERT ON channels
+BEGIN
+  INSERT INTO blocks SELECT NEW.game,kind,part,payload FROM staging WHERE revision=NEW.revision;
+  DELETE FROM staging WHERE revision=NEW.revision;
+END;

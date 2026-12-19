@@ -1,4 +1,5 @@
 """Public metadata only. Bound quota even when a playlist loops."""
+
 import json
 import os
 import re
@@ -35,8 +36,14 @@ def api(resource, **params):
 def uploads(playlist, known):
     token = ""
     while True:
-        page = api("playlistItems", part="contentDetails", playlistId=playlist,
-                   maxResults=50, pageToken=token, fields="nextPageToken,items(contentDetails/videoId)")
+        page = api(
+            "playlistItems",
+            part="contentDetails",
+            playlistId=playlist,
+            maxResults=50,
+            pageToken=token,
+            fields="nextPageToken,items(contentDetails/videoId)",
+        )
         ids = [x["contentDetails"]["videoId"] for x in page["items"]]
         yield from ids
         token = page.get("nextPageToken")
@@ -47,7 +54,9 @@ def uploads(playlist, known):
 def duration(text):
     match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", text)
     if match:
-        return sum(int(n or 0)*factor for n, factor in zip(match.groups(), (86400,3600,60,1))) or None
+        return (
+            sum(int(n or 0) * factor for n, factor in zip(match.groups(), (86400, 3600, 60, 1))) or None
+        )
 
 
 def thumbnail(snippet):
@@ -68,36 +77,58 @@ def video(item, game, old):
         kind = label
     elif live or state in ("live", "upcoming"):
         kind = "live"
-    elif seconds and seconds <= 180 and re.search(r"#shorts?\b", title+" "+s.get("description",""), re.I):
+    elif (
+        seconds
+        and seconds <= 180
+        and re.search(r"#shorts?\b", title + " " + s.get("description", ""), re.I)
+    ):
         kind = "short"
     else:
         kind = "video" if seconds else "unknown"
-    result = dict(id=item["id"], title=title, type=kind, label=label, date=s["publishedAt"],
-                  order=int(datetime.fromisoformat(s["publishedAt"]).timestamp()),
-                  duration=seconds, thumbnail_url=thumbnail(s), description_preview=preview or None,
-                  state=state if state != "none" else None, language=s.get("defaultAudioLanguage"),
-                  categoryId=s.get("categoryId"), series=category(game, kind, title),
-                  characters=characters(game, title))
+    result = dict(
+        id=item["id"],
+        title=title,
+        type=kind,
+        label=label,
+        date=s["publishedAt"],
+        order=int(datetime.fromisoformat(s["publishedAt"]).timestamp()),
+        duration=seconds,
+        thumbnail_url=thumbnail(s),
+        description_preview=preview or None,
+        state=state if state != "none" else None,
+        language=s.get("defaultAudioLanguage"),
+        categoryId=s.get("categoryId"),
+        series=category(game, kind, title),
+        characters=characters(game, title),
+    )
     for key in ("scheduledStartTime", "actualStartTime", "actualEndTime"):
         result[key] = live.get(key)
-    return {k:v for k,v in result.items() if v is not None}
+    return {k: v for k, v in result.items() if v is not None}
 
 
 def refresh(game, channel, existing, full):
     playlist = channel["contentDetails"]["relatedPlaylists"]["uploads"]
     ids = list(uploads(playlist, set() if full else set(existing)))
-    recent = ids if full else [v for i,v in enumerate(ids) if i < 15 or v not in existing]
-    targets = list(dict.fromkeys(recent + [k for k,v in existing.items() if full or v.get("state")]))
+    recent = ids if full else [v for i, v in enumerate(ids) if i < 15 or v not in existing]
+    targets = list(dict.fromkeys(recent + [k for k, v in existing.items() if full or v.get("state")]))
     output = existing.copy()
     for i in range(0, len(targets), 50):
-        batch = targets[i:i+50]
-        response = api("videos", part="snippet,contentDetails,status,liveStreamingDetails",
-                       id=",".join(batch), hl="ja", maxResults=50)
+        batch = targets[i : i + 50]
+        response = api(
+            "videos",
+            part="snippet,contentDetails,status,liveStreamingDetails",
+            id=",".join(batch),
+            hl="ja",
+            maxResults=50,
+        )
         for vid in batch:
             output.pop(vid, None)
         for item in response["items"]:
             vid = item["id"]
-            if (vid in batch and item["status"]["privacyStatus"] == "public"
-                    and item["snippet"]["channelId"] == channel["id"]):
+            if (
+                vid in batch
+                and item["status"]["privacyStatus"] == "public"
+                and item["snippet"]["channelId"] == channel["id"]
+            ):
                 output[vid] = video(item, game, existing.get(vid, {}))
     return sorted(output.values(), key=lambda v: -v["order"])

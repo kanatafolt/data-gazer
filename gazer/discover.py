@@ -1,4 +1,5 @@
 """Register individual character PVs from the rolling YouTube archive."""
+
 import re
 import unicodedata
 

@@ -1,2 +1,83 @@
-# data-gazer
-遊んでいるゲームの新着動画やお知らせをキャッチアップするためのツール。
+# Data Gazer
+
+[Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
+
+公式ゲーム動画を新着順・ゲーム別・シリーズ別・キャラ別に整理します。検索、ゲーム選択、グリッドとリスト、詳細ページ、分類編集を利用できます。「新着」は日本時間の朝5時を区切りに今日と昨日の投稿です。ショートとライブは初めて選んだときに読み込みます。タイトルにポインターを置くと概要の抜粋も確認できます。
+
+## 収集と更新
+
+[Sync YouTube](.github/workflows/youtube.yml) は毎時17分の実行を予定しています。GitHub 側で遅延・スキップされる場合があります。手動実行の `refresh_previews` をオンにすると概要を含む全件を再取得します。
+
+1. [収集処理](gazer/youtube.py) が YouTube Data API v3 の channels.list で公開状態と uploads 再生リストを確認します。playlistItems.list を50件ずつ既知の投稿が見つかるページまで読みます。
+2. 新規ID、先頭15件、配信中・予定分を videos.list で最大50件ずつ再確認します。全件確認から24時間以上経ったチャンネルでは全ページを読み、一覧から消えた保存済みIDも含めて全動画を照合します。チャンネルごとの full_check は全件成功時だけ進みます。
+3. 成功応答で見つからない動画、非公開・限定公開、チャンネル不一致を除外します。手動指定や自動登録元のIDも取り除きます。チャンネル自体が公開対象外なら関連データごと削除します。APIの通信エラー時は削除と区別し、成功した他チャンネルを反映してジョブを失敗にします。非公開化から確認までの時間差があります。
+4. [同期処理](gazer/sync.py) は D1 の作業テーブルに変更を書き、チャンネルごとに旧版と入れ替えます。編集と競合した場合は上書きせず次回に再試行します。内容に変化がなければ動画を再保存しません。
+5. [Worker](worker.mjs) は全件確認から **20日** 経ったチャンネルを応答から除外します。毎時41分の独立した Cron と収集開始時の両方で、チャンネル・分類編集・動画を削除します。作業中断データは1時間、未処理の登録依頼は7日で掃除対象です。復元後も期限切れデータを再公開しないでください。
+
+**運用上の注意**　[公開リポジトリの定期実行](https://docs.github.com/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) は60日間活動がないと無効化される場合があります。Actions の失敗通知と最終成功日を確認してください。長期停止で期限が切れると編集内容も失われ、再登録が必要です。両方の実行基盤が止まった場合や制限超過時は物理削除を保証できません。D1 Console で期限を確認してください。
+
+~~~sql
+SELECT game, datetime(full_check,'unixepoch') AS verified_utc,
+       datetime(full_check+20*86400,'unixepoch') AS expires_utc FROM channels;
+~~~
+
+## 保存内容と分類
+
+D1 の名前は `data-gazer-official` です。[スキーマ](schema.sql) では channels に対象・チャンネル情報・分類設定を保持します。blocks は種別ごとに最大100動画を1行にまとめて読み取り行数を抑えます。公式用は1 DBで外部キーによる一括削除を利用します。攻略用は未実装です。別用途に拡張する際は同じスキーマの別 DB を使えます。
+
+別ツールでは読み取り用ビューを使うと1動画1行で参照できます。metadata 内には言語、カテゴリ、配信状態、開始予定・実際の開始と終了など、API から得られた項目もあります。概要は空白と改行を半角スペースにまとめた先頭100文字です。動画と画像の実体、概要全文、APIの生レスポンス、視聴統計は保存しません。
+
+~~~sql
+SELECT game, video_id, title, published, duration_seconds, description_preview, thumbnail_url
+FROM official_videos ORDER BY published DESC LIMIT 20;
+~~~
+
+- 公開日時は snippet.publishedAt、再生時間は contentDetails.duration を使用します。日本語のローカライズを優先します。公開日時と実際の配信開始時刻は別です。長さ未確定なら「--:--」です。
+- 公開 [video リソース](https://developers.google.com/youtube/v3/docs/videos) に Shorts 専用フラグはありません。移行済みは旧分類を引き継ぎます。新規はライブ関連情報を優先し、180秒以下でタイトルまたは説明に #shorts か #short があるものをショートと推定します。タグなしのショートやプレミア公開は誤判定し得ます。長さ不明で分類できないものは未判定です。
+- [シリーズ条件](gazer/series.py)、[キャラ辞書](shared/characters.json)、[個人PVからの登録規則](gazer/discover.py) はゲームID単位です。キャラ別では声優メッセージなどを除外します。シリーズは1件、キャラは複数を指定できます。手動指定が最優先です。
+- Git にはアプリ、ゲーム表示名、分類ルール、合成テストのみを置きます。旧リポジトリの移行用読み込みは終了しました。旧サイト・旧履歴・旧Actionsは独立しています。
+
+## 管理
+
+Cloudflare の D1 → data-gazer-official → Console で操作します。
+
+**分類編集**　シリーズ別・キャラ別の「編集」から分類名、条件、並び順、動画別の割り当てを変更できます。「自動に戻す」で指定を外せます。変更は保存までタブ内にだけあります。下記で管理用キーを取得し、公開サイトの「D1に保存」で入力します。GitHub トークンや Cloudflare トークンは入力しないでください。編集キーを知る人は全分類を変更できます。結果を共有せず、必要時は再発行してください。
+
+~~~sql
+SELECT editor_key FROM settings WHERE id=1;
+-- 漏えい時のみ再発行
+-- UPDATE settings SET editor_key=lower(hex(randomblob(32))) WHERE id=1;
+~~~
+
+**登録**　下記の例の値を差し替えます。ゲームIDは一意です。表示名と辞書は [ゲーム一覧](shared/games.json) のIDに対応します。未登録名はチャンネル名で表示します。ハンドルの代わりにチャンネルIDも使えます。次の同期で解決して全件取得します。pending の同一ゲームへの重複登録は避けてください。
+
+~~~sql
+INSERT INTO pending(game,target,position) VALUES ('example-game','@example',100);
+~~~
+
+**並べ替え・削除**　position の昇順に表示します。削除は関連する動画・手動編集も消すため、対象を確認してから実行してください。
+
+~~~sql
+UPDATE channels SET position=50, revision=lower(hex(randomblob(8))) WHERE game='example-game';
+-- DELETE FROM pending WHERE game='example-game';
+-- DELETE FROM channels WHERE game='example-game';
+~~~
+
+## 配信と開発
+
+[Deploy Data Gazer](.github/workflows/pages.yml) は main の push または手動実行でテストし、D1 を初期化して Worker と GitHub Pages を公開します。成功後に収集します。Pages の Source は GitHub Actions を選びます。必要な Actions Secrets は YOUTUBE_DATA_API_KEY、CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_API_TOKEN です。Cloudflare では D1 と Workers Scripts の編集、Account Settings の読み取りを使用します。無料プランで実行し、課金プランへの変更は行いません。
+
+Pages の配布物は静的ファイルだけです。従来の JSON の取得先は [Worker](https://data-gazer-official.kanatafolt-data-gazer.workers.dev/versions.json) 配下の /versions.json、/feed.json、/short.json、/live.json に移りました。いずれも公開情報で no-store を指定します。分類編集だけが認証必須です。ページ表示時・1分以上経過後のタブ復帰時・更新ボタンで版を確認します。保存時は版の一致も検証します。
+
+Python 3.12 と Node.js 24 の標準ライブラリでテストします。
+
+~~~sh
+python -m unittest
+node --test worker.test.mjs
+~~~
+
+## 保持期限と無料枠
+
+- [YouTube Developer Policies III.E.4](https://developers.google.com/youtube/terms/developer-policies) は所有者の認可を受けていない公開データを必要な範囲・量で一時保存し、最長30暦日で更新または削除するよう求めています。20日の期限に [D1 Free の Time Travel](https://developers.cloudflare.com/d1/platform/limits/) の7日を加えても余裕を持たせています。削除済みデータが復元履歴から即時消えるわけではありません。保持期間を守るだけで全条項への適合が確定するわけではありません。複数所有者の横断集約や派生データには別の制約があります。利用範囲を拡大する前に III.E.2、III.E.4 も確認してください。
+- [YouTube のクォータ](https://developers.google.com/youtube/v3/determine_quota_cost) は使用する3種類の list が各1単位、標準枠はこれらを含めて日次10,000単位です。1実行350リクエストで停止します。手動実行や別のアプリも合算されます。規模拡大時は全件照合をチャンネルごとに分散してください。
+- [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) は日次読み取り500万行、書き込み10万行、合計5 GB、最大10 DB、1 DB 500 MB です。[Workers Free](https://developers.cloudflare.com/workers/platform/limits/) は日次10万リクエスト、通常のHTTPリクエストでCPU 10 msです。アクセスが増えた場合は Cloudflare のメトリクスを確認してください。公開APIへのアクセスも消費に含まれます。

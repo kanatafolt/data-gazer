@@ -1,10 +1,12 @@
-from pathlib import Path
 import json
 import re
 import unicodedata
 from functools import lru_cache
+from pathlib import Path
 
-ROSTER = json.loads((Path(__file__).resolve().parents[1] / "shared" / "characters.json").read_text(encoding="utf-8"))
+ROSTER = json.loads(
+    (Path(__file__).resolve().parents[1] / "shared" / "characters.json").read_text(encoding="utf-8")
+)
 
 
 def normalize(value):
@@ -26,7 +28,11 @@ def alias_pattern(aliases):
     for name in sorted(aliases, key=len, reverse=True):
         pattern = re.escape(name)
         if re.fullmatch("[ァ-ヺー]+", name):
-            pattern = r"(?<![ァ-ヺー])" + pattern + r"(?=[^ァ-ヺー]|$|エピソード|キャラクター|キャラアニメ|エキシビション|ショートアニメ)"
+            pattern = (
+                r"(?<![ァ-ヺー])"
+                + pattern
+                + r"(?=[^ァ-ヺー]|$|エピソード|キャラクター|キャラアニメ|エキシビション|ショートアニメ)"
+            )
         if len(name) == 1:
             pattern = r"(?<![一-龥])" + pattern + r"(?=[^一-龥]|$|生誕祭|役)"
         # Common nouns and verb stems also occur in unrelated subtitles.

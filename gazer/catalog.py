@@ -1,4 +1,5 @@
 """Populate missing automatic lists without changing saved order or tombstones."""
+
 import re
 
 from .characters import ROSTER
@@ -33,12 +34,18 @@ def complete_catalog(feed, catalog):
             if kind == "characters" and "未分類" in names:
                 raise ValueError("Reserved character name")
             for key, change in table.get("conditions", {}).items():
-                if key not in keys or not isinstance(change.get("terms"), list) or not all(
-                        isinstance(term, str) and term.strip() for term in change["terms"]):
+                if (
+                    key not in keys
+                    or not isinstance(change.get("terms"), list)
+                    or not all(isinstance(term, str) and term.strip() for term in change["terms"])
+                ):
                     raise ValueError(f"Invalid conditions in {handle}/{kind}")
             for ids in table["overrides"].values():
-                if not isinstance(ids, list) or not set(ids).issubset(keys) or (
-                        kind != "characters" and len(ids) != 1):
+                if (
+                    not isinstance(ids, list)
+                    or not set(ids).issubset(keys)
+                    or (kind != "characters" and len(ids) != 1)
+                ):
                     raise ValueError("Invalid video assignment")
     return catalog
 
@@ -46,8 +53,7 @@ def complete_catalog(feed, catalog):
 def defaults(handle, kind):
     """Keep the original match priority independent of the displayed order."""
     if kind == "characters":
-        return {entry.split("|")[0]: {"terms": entry.split("|")}
-                for entry in ROSTER.get(handle, [])}
+        return {entry.split("|")[0]: {"terms": entry.split("|")} for entry in ROSTER.get(handle, [])}
     rules = (VIDEOS if kind == "video" else SHORTS).get(handle, [])
     result = {}
     for rule in rules:

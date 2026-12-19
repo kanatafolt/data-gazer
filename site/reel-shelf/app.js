@@ -1,0 +1,630 @@
+const apiBase = document.querySelector('meta[name=api]').content;
+const $ = selector => document.querySelector(selector);
+const search = $('input');
+const results = $('section');
+const statusLine = $('[role=status]');
+const colors = ['#476fc4','#7655b2','#ce505b','#97701b','#317886','#4481ae',
+                '#596582','#21836f','#a94866','#af5188','#5652be'];
+const format = new Intl.DateTimeFormat('sv-SE', {
+  timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit',
+  hour:'2-digit', minute:'2-digit'
+});
+let feed = [];
+const kinds = {video:'動画', short:'ショート', live:'ライブ', unknown:'未判定'};
+let activeType = 'video';
+
+const loaded = new Set(['video', 'unknown']);
+const loading = new Set();
+
+async function loadType(type) {
+  if (loading.has(type)) return;
+  loading.add(type);
+  try {
+    const groups = await readData(type, versions);
+    for (const c of feed) c.videos.push(...(groups[c.handle] || []));
+    applyCatalog();
+    loaded.add(type);
+    if (type === activeType) render();
+  } catch (error) {
+    console.error(error);
+    if (type === activeType) statusLine.textContent = '読み込めませんでした。種別をもう一度選んでください。';
+  } finally {
+    loading.delete(type);
+  }
+}
+
+function setupTypes() {
+  for (const [type, name] of Object.entries(kinds)) {
+    if (type === 'unknown' && !feed.some(c => c.videos.some(v => v.type === type))) continue;
+    const button = document.createElement('button');
+    button.dataset.type = type;
+    button.textContent = name;
+    button.onclick = () => {
+      if (detail && type !== activeType) {
+        selected = detail.channel;
+        exitDetail();
+      }
+      activeType = type;
+      render();
+    };
+    $('#types').append(button);
+  }
+}
+
+function channelLink({name, channelId}) {
+  const link = document.createElement('a');
+  link.className = 'channel';
+  link.href = 'https://www.youtube.com/channel/' + encodeURIComponent(channelId) + '/videos';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = name;
+  link.title = name + ' の動画一覧をYouTubeで開く';
+  link.setAttribute('aria-label', link.title);
+  return link;
+}
+
+function formatDuration(seconds) {
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return '--:--';
+  const pad = n => String(n).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const prefix = hours ? hours + ':' + pad(minutes) : minutes;
+  return prefix + ':' + pad(seconds % 60);
+}
+
+function card({channel, video}) {
+  const {name, color} = channel;
+  const tile = $('template').content.firstElementChild.cloneNode(true);
+  const id = encodeURIComponent(video.id);
+  const watch = tile.querySelector('.video');
+  watch.href = 'https://www.youtube.com/watch?v=' + id;
+  tile.style.setProperty('--color', color);
+  tile.querySelector('strong').textContent = name;
+  tile.querySelector('.duration').textContent = formatDuration(video.duration);
+  const image = tile.querySelector('img');
+  image.onerror = () => image.remove();
+  if (video.thumbnail_url) image.src = video.thumbnail_url;
+  else image.remove();
+  tile.querySelector('b').append(channelLink(channel));
+  watch.textContent = video.title;
+  watch.title = [video.title, video.description_preview].filter(Boolean).join('\n');
+  const time = tile.querySelector('time');
+  if (video.date && !video.estimated) {
+    time.dateTime = video.date;
+    time.textContent = format.format(new Date(video.date)).replaceAll('-', '.');
+    tile.querySelector('.recent').hidden = !isRecent(Date.parse(video.date), Date.now());
+  } else if (video.day) {
+    time.dateTime = video.day;
+    time.textContent = video.day.replaceAll('-', '.') + '（米国太平洋時間）';
+  } else {
+    time.textContent = video.period ? video.period + '（推定）' : '公開日時不明';
+  }
+  return tile;
+}
+
+const normalize = value => value.normalize('NFKC').toLowerCase().trim();
+const modes = ['', '#games', '#series', '#characters'];
+let selected = null;
+let listView = false;
+
+function badge(c) {
+  const el = document.createElement('span');
+  el.className = 'badge';
+  el.style.backgroundColor = c.color;
+  el.textContent = c.name.split('：').at(-1).slice(0, 2);
+  if (c.icon) {
+    const image = new Image();
+    image.alt = '';
+    image.onerror = () => image.remove();
+    image.src = c.icon;
+    el.append(image);
+  }
+  el.setAttribute('aria-hidden', 'true');
+  return el;
+}
+
+function gameButton(c) {
+  const button = document.createElement('button');
+  if (c) button.append(badge(c));
+  button.append(c ? c.name : '全ゲーム');
+  button.onclick = () => {
+    if (detail && c !== detail.channel) exitDetail();
+    selected = c;
+    render();
+  };
+  $('#filters').append(button);
+}
+
+function gameTitle(c) {
+  const title = document.createElement('h2');
+  title.className = 'game-title';
+  title.append(badge(c), channelLink(c));
+  return title;
+}
+
+// Keep the searchable index in memory, but create cards only near the viewport.
+const upcoming = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const target = entry.target;
+    if (!entry.isIntersecting || !target.isConnected) continue;
+    upcoming.unobserve(target);
+    target.loadBatch();
+  }
+}, {rootMargin:'600px 0px'});
+
+function grid(items, container = results) {
+  const pending = container.querySelector('.more');
+  if (pending) upcoming.unobserve(pending);
+  container.replaceChildren();
+  let offset = 0;
+  function appendBatch() {
+    const batch = items.slice(offset, offset + 32);
+    offset += batch.length;
+    container.append(...batch.map(card));
+    if (offset < items.length) {
+      const more = document.createElement('button');
+      more.className = 'more';
+      more.textContent = '続きを表示';
+      more.onclick = more.loadBatch = () => {
+        if (!more.isConnected) return;
+        more.remove();
+        appendBatch();
+      };
+      container.append(more);
+      upcoming.observe(more);
+    }
+  }
+  appendBatch();
+}
+
+let detail = null;
+let alignDetail = false;
+let returnSearch = '';
+const order = $('#detail select');
+
+function groupURL(mode, channel, name) {
+  return mode + '?' + new URLSearchParams({game:channel.handle, type:activeType, name});
+}
+
+function exitDetail() {
+  history.replaceState(null, '', detail.mode);
+  detail = null;
+  alignDetail = false;
+}
+
+function navigate() {
+  const [mode, query] = location.hash.split('?');
+  const params = new URLSearchParams(query);
+  const channel = feed.find(c => c.handle.toLowerCase() === params.get('game')?.toLowerCase());
+  const type = params.get('type');
+  const name = params.get('name');
+  const validType = mode === '#characters' ? Object.hasOwn(kinds, type)
+    : mode === '#series' && ['video','short'].includes(type);
+  if (channel && name && validType) {
+    if (!detail) returnSearch = search.value;
+    detail = {channel, name, mode};
+    activeType = type;
+    search.value = '';
+    order.value = 'new';
+  } else {
+    if (detail && mode === detail.mode) search.value = returnSearch;
+    detail = null;
+  }
+  alignDetail = Boolean(detail);
+  render();
+}
+
+// Only filter the character view. A character's own voice message, a CV
+// credit on a trailer, and names such as キャストリス are not cast interviews.
+function inCharacterView(video) {
+  const series = video.series || '';
+  if (/声優.*メッセージ|声優列車の旅|声優インタビュー|声優発表|キャスト(?:コメント|インタビュー)/.test(series)) return false;
+  const title = normalize(video.title);
+  return !/(?:声優|出演キャスト).*(?:メッセージ|お祝い|コメント|インタビュー)|キャスト(?:コメント|インタビュー)|周年記念インタビュー.*役|お祝いメッセージ.*cv[:：]/.test(title);
+}
+
+function characterNames(video) {
+  return video.characters?.length ? video.characters : ['未分類'];
+}
+
+// The source key stays stable when a display name changes. A null name
+// suppresses an automatic list even when the next archive adds matching videos.
+function assignments(table, video, characters, preview) {
+  const automatic = preview ?? (characters ? video.original.characters : [video.original.series]);
+  const ids = Object.hasOwn(table.overrides, video.id) ? table.overrides[video.id] : automatic;
+  const active = ids.filter(id => table.lists.some(([key, name]) => key === id && name));
+  return active.length || characters ? active : ['その他'];
+}
+
+function applyCatalog() {
+  for (const channel of feed) {
+    if (!channel.tables) continue;
+    const maps = Object.fromEntries(Object.entries(channel.tables).map(([key, t]) => [key, new Map(t.lists)]));
+    // A locally saved edit may be newer than the static short/live files.
+    const updates = new Map([...Object.keys(channel.tables)].map(kind =>
+      [kind, compileRules(channel.rules[kind], channel.tables[kind], kind === 'characters')]));
+    for (const v of channel.videos) {
+      v.original ??= {series:v.series, characters:v.characters || []};
+      if (updates.has('characters') && !v.fixedCharacters) v.original.characters = updates.get('characters')(v);
+      if (updates.has(v.type)) v.original.series = updates.get(v.type)(v)[0];
+      v.characters = assignments(channel.tables.characters, v, true).map(id => maps.characters.get(id));
+      if (maps[v.type]) v.series = maps[v.type].get(assignments(channel.tables[v.type], v, false)[0]);
+    }
+  }
+}
+
+function listNames(channel, byCharacter, present) {
+  // Feed order is newest first. The first occurrence is each character's latest post.
+  if (byCharacter) return [...present].sort((a,b) => Number(a === '未分類') - Number(b === '未分類'));
+  const rows = channel.tables?.[activeType]?.lists;
+  return rows ? rows.map(([, name]) => name).filter(name => present.has(name)) : [...present];
+}
+
+function fillTabs(tabs, channel, mode, names, name) {
+  tabs.setAttribute('aria-label', channel.name + '・' + (mode === '#characters' ? 'キャラ' : 'シリーズ') + '選択');
+  const strip = document.createElement('div');
+  for (const key of names) {
+    const link = document.createElement('a');
+    link.href = groupURL(mode, channel, key);
+    link.textContent = key;
+    if (key === name) link.setAttribute('aria-current', 'page');
+    strip.append(link);
+  }
+  tabs.replaceChildren(strip);
+}
+
+function revealCurrent(tabs, left) {
+  tabs.scrollLeft = left;
+  const current = tabs.querySelector('[aria-current]');
+  if (current && (current.offsetLeft < left || current.offsetLeft + current.offsetWidth > left + tabs.clientWidth)) {
+    tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+  }
+}
+
+// Find the minimum strip width that fits the links in at most three rows.
+// Wider viewports use normal wrapping, without reserving empty rows.
+function sizeTabs(tabs) {
+  const strip = tabs.firstElementChild;
+  const gap = parseFloat(getComputedStyle(strip).columnGap);
+  const widths = Array.from(strip.children, link => link.getBoundingClientRect().width);
+  let low = Math.ceil(Math.max(0, ...widths));
+  let high = Math.ceil(widths.reduce((sum, width) => sum + width + gap, 0));
+  while (low < high) {
+    const limit = Math.floor((low + high) / 2);
+    let rows = 1, used = 0;
+    for (const width of widths) {
+      if (used + width > limit) {
+        rows++;
+        used = 0;
+      }
+      used += width + gap;
+    }
+    if (rows > 3) low = limit + 1;
+    else high = limit;
+  }
+  strip.style.minWidth = low + 'px';
+}
+
+function showDetailTabs() {
+  const {channel, name, mode} = detail;
+  const byCharacter = mode === '#characters';
+  const videos = channel.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)));
+  const names = listNames(channel, byCharacter, new Set(videos.flatMap(v =>
+    byCharacter ? characterNames(v) : [v.series || 'その他'])));
+  const label = byCharacter ? 'キャラ' : 'シリーズ';
+  $('.back').href = mode;
+  $('.back').textContent = '‹ ' + label + '一覧に戻る';
+  const tabs = $('#mini-tabs');
+  const left = tabs.scrollLeft;
+  fillTabs(tabs, channel, mode, names, name);
+  sizeTabs(tabs);
+  revealCurrent(tabs, left);
+  const title = document.createElement('span');
+  title.textContent = channel.name + ' / ' + name;
+  title.append(document.createElement('small'));
+  $('#detail h2').replaceChildren(badge(channel), title);
+}
+
+function shelf(c, items, seriesName, mode) {
+  const group = document.createElement('article');
+  const title = seriesName ? document.createElement('h3') : gameTitle(c);
+  const label = seriesName ? c.name + '・' + seriesName : c.name;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.tabIndex = 0;
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label + 'の動画、新着順');
+  // All scroll-snap targets exist from the start. Only visible slots need cards.
+  for (const item of items) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.loadBatch = () => slot.append(card(item));
+    row.append(slot);
+    upcoming.observe(slot);
+  }
+  const controls = document.createElement('div');
+  controls.className = 'controls';
+  for (const direction of [-1, 1]) {
+    const button = document.createElement('button');
+    button.textContent = direction < 0 ? '‹' : '›';
+    button.setAttribute('aria-label', label + (direction < 0 ? 'の前の動画' : 'の次の動画'));
+    button.onclick = () => row.scrollBy({left: direction * row.clientWidth * .85});
+    controls.append(button);
+  }
+  const update = () => {
+    if (row.hidden) return;
+    controls.hidden = row.scrollWidth <= row.clientWidth + 1;
+    controls.firstChild.disabled = row.scrollLeft < 1;
+    controls.lastChild.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+  };
+  row.onscroll = update;
+  controls.hidden = true;
+  observer.observe(row);
+  group.append(title, controls, row);
+  if (seriesName) {
+    const link = document.createElement('a');
+    link.className = 'series-link';
+    link.href = groupURL(mode, c, seriesName);
+    const count = document.createElement('small');
+    count.textContent = items.length + ' 本';
+    link.append(seriesName, count);
+    title.append(link);
+  }
+  return group;
+}
+
+const observer = new ResizeObserver(entries => entries.forEach(e => e.target.onscroll()));
+function mark(id, index) {
+  [...$(id).children].forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+}
+
+// 05:00 JST is 20:00 UTC on the preceding calendar day.
+function isRecent(published, now) {
+  const day = 86400000;
+  const shift = 4 * 3600000;
+  const yesterday = (Math.floor((now + shift) / day) - 1) * day - shift;
+  return published >= yesterday && published <= now;
+}
+
+function updateRecent() {
+  const now = Date.now();
+  for (const tile of results.querySelectorAll('.card')) {
+    const stamp = tile.querySelector('time').dateTime;
+    if (!stamp.includes('T')) continue;
+    const date = Date.parse(stamp);
+    tile.querySelector('.recent').hidden = !isRecent(date, now);
+  }
+}
+
+function collection({c, items}, mode) {
+  const byCharacter = mode === '#characters';
+  const group = document.createElement('div');
+  group.className = 'collection';
+  group.append(gameTitle(c));
+  const categories = new Map();
+  for (const item of items) {
+    for (const name of byCharacter ? characterNames(item.video) : [item.video.series || 'その他']) {
+      if (!categories.has(name)) categories.set(name, []);
+      categories.get(name).push(item);
+    }
+  }
+  const names = listNames(c, byCharacter, new Set(categories.keys()));
+  const tabs = document.createElement('nav');
+  tabs.className = 'mini-tabs';
+  fillTabs(tabs, c, mode, names);
+  group.append(tabs);
+  for (const name of names) {
+    group.append(shelf(c, categories.get(name), name, mode));
+  }
+  return group;
+}
+
+function render() {
+  const mode = location.hash.split('?')[0];
+  const game = detail ? detail.channel : selected;
+  const panel = $('#detail');
+  panel.hidden = !detail;
+  if (!detail) delete panel.dataset.route;
+  document.title = detail ? detail.name + ' | ' + game.name + ' | Reel Shelf' : '最新動画 | Reel Shelf';
+  const byCharacter = mode === '#characters';
+  const grouped = mode === '#games' || mode === '#series' || byCharacter;
+  const series = mode === '#series' && ['video', 'short'].includes(activeType);
+  for (const button of $('#types').children) {
+    button.setAttribute('aria-pressed', button.dataset.type === activeType);
+  }
+  const query = normalize(search.value);
+  mark('#tabs', Math.max(0, modes.indexOf(mode)));
+  mark('#filters', feed.indexOf(game) + 1);
+  mark('#views', Number(listView));
+  $('#views').hidden = grouped;
+  $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.rules;
+  $('#edit').onclick = () => openEditor(game || feed[0], byCharacter, detail?.name);
+  results.className = detail ? 'detail-grid' : series || byCharacter ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
+  observer.disconnect();
+  upcoming.disconnect();
+  if (!loaded.has(activeType)) {
+    results.replaceChildren();
+    $('#count').textContent = '…';
+    statusLine.textContent = '読み込み中…';
+    panel.hidden = true;
+    loadType(activeType);
+    return;
+  }
+  const groups = feed.filter(c => !game || game === c).map(c => {
+    const filtered = c.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)) && (!detail ||
+      (byCharacter ? characterNames(v).includes(detail.name) : (v.series || 'その他') === detail.name)))
+      .filter(v => normalize([c.name, c.handle, v.title, v.series, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
+    const items = filtered.map(video => ({video, channel:c}));
+    return {c, items};
+  }).filter(group => group.items.length);
+  const matches = groups.flatMap(group => group.items);
+  if (detail) {
+    grid(order.value === 'old' ? [...matches].reverse() : matches);
+    if (panel.dataset.route !== location.hash) {
+      panel.dataset.route = location.hash;
+      showDetailTabs();
+    }
+    $('#detail h2 small').textContent = matches.length + ' 本';
+    if (alignDetail) {
+      alignDetail = false;
+      const top = panel.querySelector('.series-heading').getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({top:top - 16, behavior:'instant'});
+    }
+  } else if (series || byCharacter) {
+    results.replaceChildren(...groups.map(group => collection(group, mode)));
+    results.querySelectorAll('.mini-tabs').forEach(sizeTabs);
+  } else if (grouped) {
+    results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));
+  } else {
+    matches.sort((a,b) => b.video.order - a.video.order);
+    grid(matches);
+  }
+  updateRecent();
+  $('#count').textContent = matches.length + ' 本';
+  statusLine.textContent = matches.length ? '' : '該当する動画がありません。';
+}
+
+const syncButton = $('#sync');
+const note = $('#sync-note');
+let versions, lastCheck = 0, noteTimer;
+
+async function jsonFile(url, options) {
+  const response = await fetch(apiBase + '/' + url, {...options, cache:'no-store', credentials:'omit'});
+  if (!response.ok) throw Error(response.status);
+  return response.json();
+}
+
+async function readVersions() {
+  // Read the current D1 revision before fetching large responses.
+  const data = await jsonFile('versions.json?t=' + Date.now(), {cache:'no-store'});
+  if (!['feed','short','live'].every(key => /^(?:[a-f0-9]{16})*$/.test(data[key]))) throw Error('Invalid versions');
+  return data;
+}
+
+function readData(key, revision) {
+  return revision ? jsonFile(key + '.json?v=' + revision[key])
+                  : jsonFile(key + '.json', {cache:'no-store'});
+}
+
+function installFeed(data) {
+  const previous = selected;
+  feed = data;
+  applyCatalog();
+  selected = feed.find(c => c.handle === previous?.handle) || null;
+  if (detail) {
+    const channel = feed.find(c => c.handle === detail.channel.handle);
+    const key = detail.mode === '#characters' ? 'characters' : activeType;
+    const id = detail.channel.tables[key]?.lists.find(([,n]) => n === detail.name)?.[0];
+    const name = id ? channel?.tables[key]?.lists.find(([k]) => k === id)?.[1] : detail.name;
+    if (!channel || !name) exitDetail();
+    else {
+      detail = {channel, name, mode:detail.mode};
+      history.replaceState(null, '', groupURL(detail.mode, channel, name));
+    }
+    delete $('#detail').dataset.route;
+  }
+  $('#filters').replaceChildren();
+  $('#types').replaceChildren();
+  setupTypes();
+  gameButton(null);
+  feed.forEach((c,i) => {
+    c.color = colors[i % colors.length];
+    gameButton(c);
+  });
+}
+
+function announce(message) {
+  clearTimeout(noteTimer);
+  note.textContent = message;
+  noteTimer = setTimeout(() => { note.textContent = ''; }, 5000);
+}
+
+async function checkUpdates(manual = false) {
+  if (syncButton.disabled || $('#editor').open) return;
+  if (!manual && Date.now() - lastCheck < 60000) return;
+  if (loading.size) return announce('読み込み中です');
+  lastCheck = Date.now();
+  syncButton.disabled = true;
+  const sha = feed[0]?.catalogSha || '';
+  const types = ['short','live'].filter(k => loaded.has(k));
+  try {
+    const next = await readVersions();
+    // A save is visible in this tab before the Pages deployment finishes.
+    if (versions && versions.catalog !== sha && next.catalog === versions.catalog) {
+      return announce('公開待ちです');
+    }
+    const changed = key => next[key] !== versions?.[key];
+    const extra = types.filter(changed);
+    if (!changed('feed') && !extra.length) {
+      versions = next;
+      if (manual) announce('最新版です');
+      return;
+    }
+    const [data, ...groups] = await Promise.all([
+      changed('feed') ? readData('feed', next) : null,
+      ...extra.map(k => readData(k, next))
+    ]);
+    if (data && (data[0]?.catalogSha || '') !== next.catalog) throw Error('Publication in progress');
+    if ($('#editor').open || (feed[0]?.catalogSha || '') !== sha || loading.size ||
+        ['short','live'].some(k => loaded.has(k) !== types.includes(k))) return;
+    const old = new Map(feed.map(c => [c.handle,c]));
+    const updated = data || feed.map(c => ({...c, videos:c.videos.filter(v => !types.includes(v.type))}));
+    for (const c of updated) {
+      for (const k of types) {
+        const items = changed(k) ? groups[extra.indexOf(k)][c.handle]
+                                 : old.get(c.handle)?.videos.filter(v => v.type === k);
+        c.videos.push(...(items || []));
+      }
+    }
+    installFeed(updated);
+    versions = next;
+    render();
+    announce('更新しました');
+  } catch (error) {
+    console.warn(error);
+    announce('更新確認に失敗');
+  } finally {
+    syncButton.disabled = false;
+  }
+}
+
+async function init() {
+  syncButton.disabled = true;
+  try {
+    versions = await readVersions();
+    const data = await readData('feed', versions);
+    if ((data[0]?.catalogSha || '') !== versions.catalog) throw Error('Publication in progress');
+    installFeed(data);
+  } catch (error) {
+    console.warn(error);
+    versions = null;
+    installFeed(await readData('feed', null));
+  }
+  lastCheck = Date.now();
+  syncButton.disabled = false;
+  syncButton.onclick = () => checkUpdates(true);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkUpdates();
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted) checkUpdates(); });
+  [...$('#tabs').children].forEach((button,i) => button.onclick = () => {
+    if (location.hash === modes[i]) return;
+    history.pushState(null, '', modes[i] || location.pathname + location.search);
+    navigate();
+  });
+  [...$('#views').children].forEach((button,i) => button.onclick = () => {
+    listView = i === 1;
+    render();
+  });
+  setInterval(updateRecent, 30000);
+  document.addEventListener('visibilitychange', updateRecent);
+  window.onhashchange = navigate;
+  order.onchange = search.oninput = render;
+  navigate();
+}
+init().catch(error => {
+  console.error(error);
+  syncButton.disabled = false;
+  syncButton.onclick = () => location.reload();
+  statusLine.textContent = '動画一覧を読み込めませんでした。「更新」で再試行してください。';
+});

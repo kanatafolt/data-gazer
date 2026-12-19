@@ -1,11 +1,8 @@
 """Install only complete channel snapshots. Failures never renew full_check."""
-import csv
 import json
 import os
 import secrets
 import time
-from pathlib import Path
-from urllib.error import HTTPError
 
 from shared.games import GAMES
 from . import youtube
@@ -14,25 +11,6 @@ from .cloud import Store, database, encode
 from .discover import discover, pv_name
 
 DAY = 86400
-
-
-def migrate(path):
-    data = path / "features/reel_shelf/data"
-    catalog = json.loads((data/"catalog.json").read_text())
-    with (data/"channels.csv").open() as source:
-        for position, row in enumerate(csv.DictReader(source)):
-            handle, game = row["handle"], row["game_id"]
-            cid = (data/"archive"/(handle+".txt")).read_text().strip()
-            labels = {}
-            for folder in ("history", "archive"):
-                file = data/folder/(cid+".jsonl")
-                if file.exists():
-                    for line in file.read_text().splitlines():
-                        v = json.loads(line)
-                        if v.get("video_type") in ("video", "short", "live"):
-                            labels[v["video_id"]] = {"label": v["video_type"]}
-            yield dict(game=game, cid=cid, position=position, seed=labels,
-                       catalog=encode(catalog.get(handle, {})), full_check=0)
 
 
 def prune(game, tables, videos):
@@ -57,7 +35,7 @@ def prune(game, tables, videos):
 
 def publish(db, row, channel, now, full):
     game = row["game"]
-    old = row.get("seed", {})
+    old = {}
     if row.get("revision"):
         for block in db.query("SELECT payload FROM blocks WHERE game=?", game):
             old.update((v["id"],v) for v in json.loads(block["payload"]))
@@ -101,10 +79,6 @@ def main():
     db.query("DELETE FROM staging WHERE created<=unixepoch()-3600")
     db.query("DELETE FROM channels WHERE full_check<=unixepoch()-20*86400")
     rows = db.query("SELECT game,cid,position,revision,full_check,catalog FROM channels ORDER BY position")
-    seeded = db.query("SELECT seeded FROM settings")[0]["seeded"]
-    if not seeded:
-        games = {r["game"] for r in rows}
-        rows.extend(r for r in migrate(Path(".legacy")) if r["game"] not in games)
     failed = 0
     for row in rows:
         try:
@@ -122,8 +96,6 @@ def main():
     print("YouTube requests",youtube.calls)
     if failed:
         raise SystemExit(1)
-    if not seeded:
-        db.query("UPDATE settings SET seeded=1")
 
 
 if __name__ == "__main__":

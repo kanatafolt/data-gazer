@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="api" content="WORKER_URL">
+<link rel="stylesheet" href="../menu.css">
+<script defer src="../menu.js"></script>
+<title>最新動画 | Reel Shelf</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="editor.js"></script>
+<script defer src="app.js"></script>
+<header><div class="wrap">
+  <nav class="site-nav" aria-label="サイト内移動">
+  <!-- site-menu -->
+  <a class="logo" href="./"><img src="favicon.svg" width="40" height="40" alt="">Reel Shelf</a>
+  </nav>
+  <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
+</div></header>
+<main class="wrap">
+  <div class="heading">
+    <h1>最新動画</h1>
+    <span id="sync-note" aria-live="polite"></span>
+    <button id="sync" title="公開データの更新を確認">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新
+    </button>
+  </div>
+  <div class="source"><a href="https://www.youtube.com/">YouTube</a> の公開動画 · 分類は独自判定（ショート・ライブは推定を含む） · <a href="../privacy.html">利用条件とプライバシー</a></div>
+  <nav id="filters" aria-label="ゲーム選択"></nav>
+  <div class="bar">
+    <div id="tabs">
+      <button aria-pressed="true">新着順</button>
+      <button aria-pressed="false">ゲーム別</button>
+      <button aria-pressed="false">シリーズ別</button>
+      <button aria-pressed="false">キャラ別</button>
+    </div>
+    <span id="count"></span>
+  </div>
+  <div class="tools">
+    <div id="types" role="group" aria-label="表示する動画の種類"></div>
+    <button id="edit" hidden>編集</button>
+    <div id="views">
+      <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+      <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+    </div>
+  </div>
+  <div id="detail" hidden>
+    <nav id="mini-tabs" class="mini-tabs" aria-label="シリーズ選択"></nav>
+    <a class="back" href="#series">‹ シリーズ一覧に戻る</a>
+    <div class="series-heading">
+      <h2 tabindex="-1"></h2>
+      <select aria-label="動画の並び順">
+        <option value="new">新しい順</option>
+        <option value="old">古い順</option>
+      </select>
+    </div>
+  </div>
+  <p role="status">読み込み中…</p>
+  <section aria-label="動画一覧"></section>
+  <footer>日本時間で朝5時を区切りに、今日と昨日の投稿に「新着」を表示します。</footer>
+</main>
+<template>
+  <!-- Older cached scripts still write to the hidden .kind element. -->
+  <div class="card">
+    <div class="art"><strong></strong><img alt="" loading="lazy"><span class="duration">--:--</span></div>
+    <div class="info"><b></b><h2><span class="recent" hidden>新着</span><a class="video" target="_blank" rel="noopener"></a></h2><time></time></div>
+  </div>
+</template>
+<dialog id="editor" aria-labelledby="editor-title">
+  <div class="edit-line"><h3 id="editor-title"></h3><button id="dismiss">閉じる</button></div>
+  <div id="edit-switch" class="edit-line">
+    <button id="assign-tab" aria-pressed="true">動画の振り分け</button>
+    <button id="rules-tab" aria-pressed="false">分類の編集</button>
+  </div>
+  <div class="edit-line">
+    <select id="edit-game" aria-label="ゲーム"></select>
+    <button id="create" hidden>＋ 新規追加</button>
+  </div>
+  <div id="rules-pane" hidden>
+    <div id="rules-guide"></div>
+    <div id="rules-list"></div>
+    <output id="rule-error" aria-live="polite"></output>
+  </div>
+  <div id="video-pane">
+  <div class="edit-line">
+    <select id="edit-list" aria-label="リスト"></select>
+  </div>
+  <div id="guide"></div>
+  <div class="edit-line">
+    <input id="find" type="search" aria-label="動画を絞り込む" placeholder="タイトル・動画IDを検索">
+    <select id="scope" aria-label="絞り込み">
+      <option value="all">全動画</option><option value="in">登録済み</option>
+      <option value="none">未分類</option><option value="manual">手動指定</option>
+    </select>
+  </div>
+  <div id="entries"></div>
+  </div>
+  <div class="edit-line">
+    <output id="changes"></output>
+    <button id="undo">元に戻す</button>
+    <button id="publish">D1に保存</button>
+  </div>
+</dialog>
+<dialog id="auth" aria-labelledby="save-title">
+  <h3 id="save-title">変更を公開</h3>
+  <p>分類と手動指定を公開します。管理者用の編集キーを入力してください。キーはブラウザに保存しません。</p>
+  <input id="token" type="password" autocomplete="off" aria-label="編集キー" placeholder="編集キー">
+  <output id="save-status" aria-live="polite"></output>
+  <div class="edit-line"><button id="cancel">キャンセル</button><button id="commit">保存して公開</button></div>
+</dialog>
+</html>

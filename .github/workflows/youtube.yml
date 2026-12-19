@@ -30,10 +30,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Read initial settings only for migration
-        run: |
-          mkdir .legacy
-          curl --fail --silent --show-error --location https://codeload.github.com/kanatafolt/rss-feed-archive/tar.gz/c12b0cc856bd0219ade3d144376466a678e158ae | tar xz -C .legacy --strip-components=1
       - run: python -m gazer.sync
         env:
           FULL: ${{ inputs.refresh_previews }}

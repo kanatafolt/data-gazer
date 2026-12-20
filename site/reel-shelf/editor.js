@@ -211,7 +211,7 @@ function openEditor(initial, characters, initialName) {
   }
 
   game.onchange = () => selectGame();
-  list.onchange = () => refresh();
+  list.onchange = () => drawVideos(!characters);
   find.oninput = scope.onchange = () => drawVideos();
   $('#undo').onclick = () => {
     const {handle, id, before} = history.pop();

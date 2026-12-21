@@ -21,7 +21,9 @@ function compileRules(defaults, table, characters) {
   const parts = names.map(name => {
     let pattern = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (/^[ァ-ヺー]+$/.test(name)) {
-      pattern = '(?<![ァ-ヺー])' + pattern + '(?=[^ァ-ヺー]|$|エピソード|キャラクター|キャラアニメ|エキシビション|ショートアニメ)';
+      const before = characterContext.before.join('|');
+      const after = characterContext.after.join('|');
+      pattern = `(?:(?<![ァ-ヺー])|(?<=${before}))${pattern}(?=[^ァ-ヺー]|$|${after})`;
     }
     if (Array.from(name).length === 1) pattern = '(?<![一-龥])' + pattern + '(?=[^一-龥]|$|生誕祭|役)';
     if (name === '空') pattern += '(?=$|[\\s」)・&、]|役|と蛍|生誕祭)';

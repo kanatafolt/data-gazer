@@ -1,12 +1,12 @@
 # Data Gazer
 
-[Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/) · [攻略動画を開く](https://kanatafolt.github.io/data-gazer/guides/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
+[Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/official/) · [攻略動画を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/guides/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
 
 公式ゲーム動画を新着順・ゲーム別・シリーズ別・キャラ別に整理します。シリーズとキャラの個別ページでは「公開日時」を押すたびに新しい順（↓）と古い順（↑）が切り替わります。検索、ゲーム選択、グリッドとリスト、詳細ページ、分類編集を利用できます。表示タブ・ゲーム・動画種別は URL に反映され、再読み込みや共有時にも復元されます。「新着」は日本時間の朝5時を区切りに今日と昨日の投稿です。ショートとライブは初めて選んだときに読み込みます。タイトルにポインターを置くと概要の抜粋も確認できます。
 
 ## 攻略動画
 
-左メニューの「Reel Shelf・攻略」から専用ページを開きます。「チャンネル別」→「編集」でゲームを選び、YouTube チャンネルの URL（@ハンドルまたは /channel/UC…）、@ハンドル、チャンネルIDのいずれかを追加します。↑↓で並べ替え、削除や元に戻す操作ができます。ゲームを切り替えて複数の変更をまとめて保存できます。編集キーと90日認証は公式と共通です。
+Reel Shelf のヘッダーにある「攻略」から専用ページを開きます。「チャンネル別」→「編集」でゲームを選び、YouTube チャンネルの URL（@ハンドルまたは /channel/UC…）、@ハンドル、チャンネルIDのいずれかを追加します。↑↓で並べ替え、削除や元に戻す操作ができます。ゲームを切り替えて複数の変更をまとめて保存できます。編集キーと90日認証は公式と共通です。
 
 - 上部には登録済みのゲーム、編集画面には全ゲームを表示します。保存後、新規登録は次の同期から収集します。収集待ちが続く場合はIDやハンドルを確認してください。削除はそのゲームにだけ即時反映します。
 - [攻略用の同期](gazer/guides.py) はハンドルをIDに変換し、同じ投稿者の動画・ショート・ライブをまとめて取得します。日本語優先のタイトル全体を正規化し、登録したゲームの名称・略称に一致する組み合わせだけを保存します。複数タイトルに一致すればそれぞれに掲載し、全ゲームの新着順では1枚にまとめます。ゲーム名がない投稿は対象外で、比較や雑談の言及は含まれ得ます。
@@ -43,7 +43,7 @@ FROM official_videos ORDER BY published DESC LIMIT 20;
 
 - 公開日時は snippet.publishedAt、再生時間は contentDetails.duration を使用します。日本語のローカライズを優先します。公開日時と実際の配信開始時刻は別です。長さ未確定なら「--:--」です。
 - 公開 [video リソース](https://developers.google.com/youtube/v3/docs/videos) に Shorts 専用フラグはありません。移行済みは旧分類を引き継ぎます。新規はライブ関連情報を優先します。次に [Shorts の条件](https://support.google.com/youtube/answer/15424877?hl=ja) を参考に、2024年10月15日以降は180秒以内、それより前は60秒以内の動画に限り、正方形または縦長をショートと推定します。videos.list で maxWidth を指定し、player.embedWidth と player.embedHeight を参照します。寸法が欠けた場合のみタイトルと説明の #shorts または #short で補います。プレーヤーの寸法と公開日時を使うため、実際の映像比率やアップロード日との差、音楽チャンネルの特例、プレミア公開などで誤判定し得ます。長さ不明で分類できないものは未判定です。
-- [シリーズ条件](gazer/series.py)、[キャラ辞書](shared/characters.json)、[個人PVからの登録規則](gazer/discover.py) はゲームID単位です。キャラ別では声優メッセージなどを除外します。シリーズは1件、キャラは複数を指定できます。手動指定が最優先です。
+- [シリーズ条件](gazer/series.py)、[キャラ辞書](shared/characters.json)、[個人PVからの登録規則](gazer/discover.py) はゲームID単位です。キャラ別では声優メッセージなどを除外します。「アタッカーアグライア」「パールビルド」のようなカタカナ続きの名前は、収集処理と画面で共通の[前後の語のリスト](shared/character_context.json)を使って判定します。シリーズは1件、キャラは複数を指定できます。手動指定が最優先です。
 - Git にはアプリ、ゲーム表示名、分類ルール、合成テストのみを置きます。旧リポジトリの移行用読み込みは終了しました。旧サイト・旧履歴・旧Actionsは独立しています。
 
 ## 管理

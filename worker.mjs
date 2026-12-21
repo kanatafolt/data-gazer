@@ -31,7 +31,7 @@ async function issueSession(db, key) {
 const guideVersion = `SELECT
   (SELECT group_concat(revision,'') FROM (SELECT revision FROM guide_games ORDER BY position,game))
   || coalesce((SELECT group_concat(revision,'') FROM
-      (SELECT revision FROM guide_sources WHERE ${active} ORDER BY cid)), '') AS revision`
+      (SELECT revision FROM guide_sources WHERE ${active} ORDER BY cid)), '') || (${version}) AS revision`
 
 async function saveGuides(db, sha, data, channels) {
   const {results} = await db.prepare('SELECT game FROM guide_games').all()
@@ -75,13 +75,16 @@ async function guides(request, db, path) {
     const current = listHeaders(kind,id)
     if (validator === current.ETag) return new Response(null,{status:304,headers:current})
   }
-  const [games,sources,blocks] = await db.batch([
+  // Share only the current game artwork. Include its source revision in cache validation.
+  const [games,sources,blocks,icons] = await db.batch([
     db.prepare('SELECT * FROM guide_games ORDER BY position,game'),
     db.prepare('SELECT cid,meta,revision FROM guide_sources WHERE '+active+' ORDER BY cid'),
     db.prepare(`SELECT game,payload FROM guide_blocks JOIN guide_sources USING(cid)
-      WHERE kind=? AND ${active} ORDER BY game,cid,part`).bind(kind)
+      WHERE kind=? AND ${active} ORDER BY game,cid,part`).bind(kind),
+    db.prepare(`SELECT game,meta->>'icon' AS icon,revision FROM channels WHERE ${active} ORDER BY position,game`)
   ])
-  const sha = [...games.results,...sources.results].map(row=>row.revision).join('')
+  const artwork = new Map(icons.results.map(row=>[row.game,row.icon]))
+  const sha = [...games.results,...sources.results,...icons.results].map(row=>row.revision).join('')
   const creators = new Map(sources.results.map(({cid,meta})=>[cid,JSON.parse(meta)]))
   const groups = new Map(games.results.map(g=>[g.game,[]]))
   for (const {game,payload} of blocks.results) groups.get(game).push(payload.slice(1,-1))
@@ -93,7 +96,7 @@ async function guides(request, db, path) {
       const c = creators.get(id)
       return {id,name:c?.name || id,handle:c?.handle,pending:!c?.games.includes(game)}
     })
-    const meta = JSON.stringify({name,handle:game,channels,catalogSha:sha})
+    const meta = JSON.stringify({name,handle:game,icon:artwork.get(game),channels,catalogSha:sha})
     return meta.slice(0,-1)+',"tables":'+catalog+',"rules":'+rules+',"videos":'+videos+'}'
   })
   return new Response(feed ? '['+items.join(',')+']' : '{'+items.join(',')+'}', {

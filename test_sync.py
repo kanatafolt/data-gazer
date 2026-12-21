@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from build_site import build
 from gazer import sync, youtube
+from gazer.characters import characters
 
 CHANNEL = dict(
     id="source",
@@ -129,6 +130,14 @@ class SyncTests(unittest.TestCase):
         sync.prune("star-rail", tables, [])
         self.assertFalse(table["lists"] or table["overrides"] or table["pvSources"])
 
+    def test_katakana_context(self):
+        self.assertEqual(characters("star-rail", "パールビルド"), ["パール"])
+        self.assertEqual(characters("star-rail", "爆速アタッカーアグライア"), ["アグライア"])
+        self.assertEqual(characters("star-rail", "新キャラカフカビルドガイド"), ["カフカ"])
+        self.assertEqual(characters("genshin", "アタッカーバーバラ"), ["バーバラ"])
+        self.assertEqual(characters("star-rail", "オリエンタルパールタワー スペースオペラ"), [])
+        self.assertEqual(characters("zenless-zone-zero", "イベント ハイライト"), [])
+
     def test_pages_contain_only_assets(self):
         with tempfile.TemporaryDirectory() as path:
             out = Path(path) / "public"
@@ -136,4 +145,10 @@ class SyncTests(unittest.TestCase):
             self.assertEqual(
                 {f.suffix for f in out.rglob("*") if f.is_file()}, {".html", ".js", ".css", ".svg"}
             )
-            self.assertNotIn("WORKER_URL", (out / "reel-shelf/index.html").read_text())
+            for folder in ("official", "guides"):
+                page = (out / "reel-shelf" / folder / "index.html").read_text()
+                self.assertNotIn("WORKER_URL", page)
+                self.assertIn(f'href="../{folder}/" aria-current="page"', page)
+                self.assertNotIn('class="source"', page)
+                self.assertEqual(page.count('aria-current="page"'), 1)
+                self.assertIn('src="../editor.js?v=', page)

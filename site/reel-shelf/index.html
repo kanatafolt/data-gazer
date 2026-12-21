@@ -4,21 +4,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="api" content="WORKER_URL">
 <link rel="preload" as="fetch" href="WORKER_URL/feed.json" crossorigin>
-<link rel="stylesheet" href="../menu.css">
-<script defer src="../menu.js"></script>
+<link rel="stylesheet" href="../../menu.css">
+<script defer src="../../menu.js"></script>
 <title>最新動画 | Reel Shelf</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="editor.js"></script>
-<script defer src="app.js"></script>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../style.css">
+<script defer src="../editor.js"></script>
+<script defer src="../app.js"></script>
 <header><div class="wrap">
   <nav class="site-nav" aria-label="サイト内移動">
   <!-- site-menu -->
-  <a class="logo" href="./"><img src="favicon.svg" width="40" height="40" alt="">Reel Shelf</a>
+  <a class="logo" href="./"><img src="../favicon.svg" width="40" height="40" alt="">Reel Shelf</a>
+  <div class="shelf-tabs" role="group" aria-label="動画の提供元">
+    <a href="../official/">公式</a>
+    <a href="../guides/">攻略</a>
+  </div>
   </nav>
   <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" aria-label="動画・チャンネルを検索" placeholder="動画・チャンネルを検索"></label>
-  <a class="privacy" href="../privacy.html">利用条件とプライバシー</a>
+  <a class="privacy" href="../../privacy.html">利用条件とプライバシー</a>
 </div></header>
 <main class="wrap">
   <div class="heading">
@@ -39,7 +43,6 @@
     <span id="count"></span>
   </div>
   <div class="tools">
-    <a class="source" href="https://www.youtube.com/" aria-label="動画の提供元 YouTube">YouTube</a>
     <div id="types" role="group" aria-label="表示する動画の種類"></div>
     <button id="edit" hidden>編集</button>
     <div id="views">

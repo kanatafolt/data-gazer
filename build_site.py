@@ -12,19 +12,26 @@ def build(output, endpoint):
     if not re.fullmatch(r"https://data-gazer-official\.[a-z0-9-]+\.workers\.dev", endpoint):
         raise ValueError("Unexpected API endpoint")
     shutil.copytree(ROOT / "site", output)
-    shutil.copytree(output / "reel-shelf", output / "guides")
-    for folder in ("reel-shelf", "guides"):
-        render(output / folder / "index.html", endpoint, folder == "guides")
+    shelf = output / "reel-shelf"
+    template = (shelf / "index.html").read_text()
+    template = template.replace("<!-- site-menu -->", (ROOT / "shared/menu.html").read_text())
+    context = (ROOT / "shared/character_context.json").read_text().strip()
+    editor = shelf / "editor.js"
+    editor.write_text(f"const characterContext = {context};\n" + editor.read_text())
+    for folder in ("official", "guides"):
+        (shelf / folder).mkdir()
+        render(shelf / folder / "index.html", template, endpoint, folder)
+    (shelf / "index.html").write_text((output / "index.html").read_text().replace("./reel-shelf/official/", "./official/"))
 
 
-def render(index, endpoint, guides):
-    html = index.read_text().replace("<!-- site-menu -->", (ROOT / "shared/menu.html").read_text())
-    if guides:
+def render(index, html, endpoint, folder):
+    html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
+    if folder == "guides":
         html = (html.replace("最新動画", "攻略動画").replace("シリーズ", "チャンネル")
                 .replace("#series", "#channels").replace("分類と手動指定", "攻略用の変更"))
         endpoint += "/guides"
     html = html.replace("WORKER_URL", endpoint)
-    for asset in ("app.js", "editor.js", "style.css", "../menu.css", "../menu.js"):
+    for asset in ("../app.js", "../editor.js", "../style.css", "../../menu.css", "../../menu.js"):
         digest = hashlib.sha256((index.parent / asset).read_bytes()).hexdigest()[:16]
         html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
     index.write_text(html)

@@ -9,6 +9,14 @@ ROSTER = json.loads(
 )
 
 
+CONTEXT = json.loads(
+    (Path(__file__).resolve().parents[1] / "shared" / "character_context.json").read_text(encoding="utf-8")
+)
+# Keep each lookbehind fixed-width for Python's regex engine.
+BEFORE = "|".join(f"(?<={re.escape(word)})" for word in CONTEXT["before"])
+AFTER = "|".join(map(re.escape, CONTEXT["after"]))
+
+
 def normalize(value):
     return unicodedata.normalize("NFKC", value).casefold()
 
@@ -29,9 +37,9 @@ def alias_pattern(aliases):
         pattern = re.escape(name)
         if re.fullmatch("[ァ-ヺー]+", name):
             pattern = (
-                r"(?<![ァ-ヺー])"
+                rf"(?:(?<![ァ-ヺー])|{BEFORE})"
                 + pattern
-                + r"(?=[^ァ-ヺー]|$|エピソード|キャラクター|キャラアニメ|エキシビション|ショートアニメ)"
+                + rf"(?=[^ァ-ヺー]|$|{AFTER})"
             )
         if len(name) == 1:
             pattern = r"(?<![一-龥])" + pattern + r"(?=[^一-龥]|$|生誕祭|役)"

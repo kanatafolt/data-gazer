@@ -120,7 +120,13 @@ test('guide lists share authentication but isolate edits, formats and revisions'
     db.prepare("INSERT INTO guide_blocks VALUES(?,?,'live',0,?)").run(id,game,'[{"id":"v"}]')
   const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
   const get = async path => (await worker.fetch(new Request('https://example.org/guides/'+path+'.json'),env)).json()
+  const before = (await get('versions')).catalog
+  db.prepare("INSERT INTO channels VALUES('one',1,'official',?,'{}',unixepoch(),unixepoch(),?)")
+    .run(JSON.stringify({icon:'https://example.org/icon.png',handle:'official'}),'c'.repeat(16))
   const sha = (await get('versions')).catalog
+  assert.notEqual(before,sha)
+  assert.equal((await get('feed'))[0].icon,'https://example.org/icon.png')
+  assert.equal((await get('feed'))[1].icon,undefined)
   assert.equal((await get('feed'))[0].catalogSha,sha)
   assert.equal((await get('feed'))[0].channels[0].name,'creator')
   const put = (data,token=key,revision=sha,path='channels') =>

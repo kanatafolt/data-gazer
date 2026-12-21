@@ -40,12 +40,11 @@ function setupTypes() {
     button.dataset.type = type;
     button.textContent = name;
     button.onclick = () => {
-      if (detail && type !== activeType) {
-        selected = detail.channel;
-        exitDetail();
+      if (type === activeType) {
+        if (!loaded.has(type)) loadType(type);
+        return;
       }
-      activeType = type;
-      render();
+      openList(currentMode(), selected, type);
     };
     $('#types').append(button);
   }
@@ -103,7 +102,7 @@ function card({channel, video}) {
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
-const modes = ['', '#games', '#series', '#characters'];
+const modes = ['#latest', '#games', '#series', '#characters'];
 let selected = null;
 let listView = false;
 
@@ -128,9 +127,7 @@ function gameButton(c) {
   if (c) button.append(badge(c));
   button.append(c ? c.name : '全ゲーム');
   button.onclick = () => {
-    if (detail && c !== detail.channel) exitDetail();
-    selected = c;
-    render();
+    if (c !== selected) openList(currentMode(), c, activeType);
   };
   $('#filters').append(button);
 }
@@ -187,28 +184,47 @@ function setOldestFirst(ascending) {
   order.title = ascending ? '古い順（新しい順に切り替え）' : '新しい順（古い順に切り替え）';
 }
 
+function currentMode() {
+  const mode = location.hash.split('?')[0];
+  return modes.includes(mode) ? mode : modes[0];
+}
+
+function listURL(mode, channel, type) {
+  const params = new URLSearchParams();
+  if (channel) params.set('game', channel.handle);
+  params.set('type', type);
+  return mode + '?' + params;
+}
+
+function openList(mode, channel, type) {
+  const url = listURL(mode, channel, type);
+  if (location.hash === url) return;
+  history.pushState(null, '', url);
+  navigate();
+}
+
 function groupURL(mode, channel, name) {
-  return mode + '?' + new URLSearchParams({game:channel.handle, type:activeType, name});
+  return listURL(mode, channel, activeType) + '&' + new URLSearchParams({name});
 }
 
 function exitDetail() {
-  history.replaceState(null, '', detail.mode);
+  history.replaceState(null, '', listURL(detail.mode, selected, activeType));
   detail = null;
   alignDetail = false;
 }
 
 function navigate() {
-  const [mode, query] = location.hash.split('?');
-  const params = new URLSearchParams(query);
-  const channel = feed.find(c => c.handle.toLowerCase() === params.get('game')?.toLowerCase());
+  const mode = currentMode();
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  const game = params.get('game')?.toLowerCase();
   const type = params.get('type');
   const name = params.get('name');
-  const validType = mode === '#characters' ? Object.hasOwn(kinds, type)
-    : mode === '#series' && ['video','short'].includes(type);
-  if (channel && name && validType) {
+  selected = feed.find(c => c.handle.toLowerCase() === game) || null;
+  activeType = [...$('#types').children].some(button => button.dataset.type === type) ? type : 'video';
+  const supportsDetail = mode === '#characters' || (mode === '#series' && ['video','short'].includes(activeType));
+  if (selected && name && supportsDetail) {
     if (!detail) returnSearch = search.value;
-    detail = {channel, name, mode};
-    activeType = type;
+    detail = {channel:selected, name, mode};
     search.value = '';
     setOldestFirst(false);
   } else {
@@ -317,7 +333,7 @@ function showDetailTabs() {
   const names = listNames(channel, byCharacter, new Set(videos.flatMap(v =>
     byCharacter ? characterNames(v) : [v.series || 'その他'])));
   const label = byCharacter ? 'キャラ' : 'シリーズ';
-  $('.back').href = mode;
+  $('.back').href = listURL(mode, channel, activeType);
   $('.back').textContent = '‹ ' + label + '一覧に戻る';
   const tabs = $('#mini-tabs');
   const left = tabs.scrollLeft;
@@ -425,8 +441,8 @@ function collection({c, items}, mode) {
 }
 
 function render() {
-  const mode = location.hash.split('?')[0];
-  const game = detail ? detail.channel : selected;
+  const mode = currentMode();
+  const game = selected;
   const panel = $('#detail');
   panel.hidden = !detail;
   if (!detail) delete panel.dataset.route;
@@ -609,9 +625,7 @@ async function init() {
   });
   window.addEventListener('pageshow', e => { if (e.persisted) checkUpdates(); });
   [...$('#tabs').children].forEach((button,i) => button.onclick = () => {
-    if (location.hash === modes[i]) return;
-    history.pushState(null, '', modes[i] || location.pathname + location.search);
-    navigate();
+    if (detail || currentMode() !== modes[i]) openList(modes[i], selected, activeType);
   });
   [...$('#views').children].forEach((button,i) => button.onclick = () => {
     listView = i === 1;

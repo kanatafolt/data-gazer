@@ -1,0 +1,101 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from build_site import build
+from gazer import release_sources as src
+from gazer import release_sync as sync
+from gazer.releases import classify, thumbnail
+
+
+class Sources(unittest.TestCase):
+    @patch.object(src, "get")
+    def test_hoyo_index_only(self, get):
+        post = dict(game_id=6, post_id="21", subject="イベント跳躍", lang="ja-jp", created_at=1)
+        row = dict(post=post, cover_list=[dict(url="https://example.org/image")])
+        get.return_value = json.dumps(dict(data=dict(list=[row])))
+        article, = src.articles("star-rail")
+        self.assertEqual(article.thumbnail, "https://example.org/image")
+        self.assertEqual(get.call_count, 1)
+        post["lang"] = "en-us"
+        get.return_value = json.dumps(dict(data=dict(list=[row])))
+        with self.assertRaises(ValueError):
+            list(src.articles("star-rail"))
+
+    @patch.object(src, "get")
+    def test_endfield(self, get):
+        get.return_value = r'{\"cid\":\"0012\",\"tab\":\"notices\",\"sticky\":true,\"title\":\"「空」 バージョンアップデートについて\",\"author\":\"\",\"displayTime\":50,\"cover\":\"https://example.org/12.jpg\"}'
+        article, = src.articles("endfield")
+        self.assertTrue(article.url.endswith("/0012"))
+        self.assertEqual(article.thumbnail, "https://example.org/12.jpg")
+
+    @patch.object(src, "get")
+    def test_atom_origin(self, get):
+        feed = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>{}/12</id><published>2026-01-01</published><title>更新内容</title></entry></feed>'
+        get.return_value = feed.format(src.AZUR)
+        self.assertEqual(next(src.articles("azur-promilia")).title, "更新内容")
+        get.return_value = feed.format("https://example.com")
+        with self.assertRaises(ValueError):
+            list(src.articles("azur-promilia"))
+
+    def test_stove(self):
+        post = dict(channel_seq=11035, user_info=dict(grade_code="user"))
+        self.assertFalse(src.official(post))
+        post["user_info"]["grade_code"] = "official"
+        self.assertTrue(src.official(post))
+        self.assertEqual(thumbnail("//example.org/a"), "https://example.org/a")
+        self.assertEqual(thumbnail("javascript:alert(1)"), "")
+
+    def test_categories(self):
+        for title, kind in [
+            ("Ver.1.0「空」正式リリース", "patch"),
+            ("Ver.1.0アップデート詳細", "patch"),
+            ("Ver.1.0事前ダウンロード＆アップデートのお知らせ", "maintenance"),
+            ("イベント跳躍・その1", "gacha"), ("イベント「風」開催", "event"),
+            ("ショップ更新", "update"), ("不具合の修正について", "other"),
+        ]:
+            self.assertEqual(classify(title), kind)
+
+
+class Local:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.row_factory = sqlite3.Row
+
+    def query(self, sql, *params):
+        return self.db.execute(sql, params)
+
+
+class Storage(unittest.TestCase):
+    @patch.object(sync, "articles")
+    def test_archive(self, articles):
+        db = Local()
+        a = src.Article("https://example.com/1", "イベント", "2026-01-01T23:00:00Z")
+        b = src.Article("https://example.com/2", "特別スカウト", "2026-01-04")
+        articles.return_value = [a, a, b]
+        self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        articles.return_value = [src.Article(a.url, "追記", a.published)]
+        self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        articles.side_effect = [TimeoutError(), [a]]
+        self.assertEqual(sync.collect(db, ["genshin", "star-rail"]), 1)
+        rows = list(db.query("SELECT items FROM release_shelves ORDER BY game"))
+        self.assertEqual(len(rows), 2)
+        one, two = json.loads(rows[0]["items"])
+        self.assertEqual((one["kind"], two["title"]), ("gacha", "追記"))
+        self.assertTrue(two["published"].startswith("2026-01-02"))
+        self.assertEqual(set(two), {"title", "url", "published", "thumbnail", "kind"})
+
+    def test_pages(self):
+        with tempfile.TemporaryDirectory() as path:
+            out = Path(path) / "site"
+            build(out, "https://data-gazer-official.example.workers.dev")
+            for folder in ("all", "updates", "calendar"):
+                html = (out / "release-shelf" / folder / "index.html").read_text()
+                self.assertIn("/releases.json", html)
+                self.assertNotIn("WORKER_URL", html)
+                self.assertNotIn("editor.js", html)
+                self.assertIn(f'href="../{folder}/" aria-current="page"', html)
+                self.assertIn('href="../../reel-shelf/"', html)

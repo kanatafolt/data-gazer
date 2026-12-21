@@ -1,0 +1,73 @@
+"""Refresh one independent article index per game. No access to video tables."""
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone, timedelta
+
+from shared.games import GAMES
+from .cloud import Store, database, encode
+from .release_sources import articles
+from .releases import classify, thumbnail
+
+JST = timezone(timedelta(hours=9))
+TABLE = """
+CREATE TABLE IF NOT EXISTS release_shelves (
+  game TEXT PRIMARY KEY,
+  items TEXT NOT NULL CHECK(json_valid(items)),
+  checked_at TEXT NOT NULL
+)
+"""
+UPSERT = """
+INSERT INTO release_shelves(game,items,checked_at) VALUES (?,?,?)
+ON CONFLICT(game) DO UPDATE SET items=excluded.items, checked_at=excluded.checked_at
+"""
+
+
+def index(game, previous):
+    by_url = {row["url"]: row for row in previous}
+    seen = set()
+    for article in articles(game):
+        if article.url in seen:
+            continue
+        seen.add(article.url)
+        published = datetime.fromisoformat(article.published)
+        if published.tzinfo:
+            published = published.astimezone(JST)
+        title = article.title.strip()
+        if not title or not article.url.startswith("https://"):
+            raise ValueError("invalid headline")
+        by_url[article.url] = dict(url=article.url, title=title, published=published.isoformat(),
+                                  thumbnail=thumbnail(article.thumbnail))
+    if not seen and game not in ("fareidolia", "chaos-zero-nightmare"):
+        raise ValueError("empty index")
+    for item in by_url.values():
+        item["kind"] = classify(item["title"])
+    return sorted(by_url.values(), key=lambda row: row["published"], reverse=True)[:300]
+
+
+def collect(db, games):
+    errors = 0
+    if db:
+        db.query(TABLE)
+    for game in games:
+        try:
+            old = list(db.query("SELECT items FROM release_shelves WHERE game=?", game)) if db else []
+            rows = index(game, json.loads(old[0]["items"]) if old else [])
+            if db:
+                db.query(UPSERT, game, encode(rows), datetime.now(timezone.utc).isoformat())
+            print(game, "articles", len(rows), "images", sum(bool(x["thumbnail"]) for x in rows),
+                  "patches", sum(x["kind"] == "patch" for x in rows), flush=True)
+        except Exception as exc:
+            print(game, "index", type(exc).__name__, getattr(exc, "code", ""), file=sys.stderr)
+            errors += 1
+    return errors
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--game", choices=GAMES)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args()
+    failures = collect(Store(database()) if args.write else None, [args.game] if args.game else GAMES)
+    sys.exit(bool(failures))

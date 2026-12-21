@@ -154,3 +154,16 @@ test('guide lists share authentication but isolate edits, formats and revisions'
   await worker.scheduled({},env)
   assert.equal(db.prepare('SELECT count(*) AS n FROM guide_blocks').get().n,0)
 })
+
+test('release metadata is read-only and independent of video storage', async () => {
+  const {db,env} = setup()
+  const url = 'https://example.org/releases.json'
+  const get = () => worker.fetch(new Request(url),env)
+  assert.equal((await get()).status,500)
+  assert.equal((await worker.fetch(new Request('https://example.org/feed.json'),env)).status,200)
+  db.exec('CREATE TABLE release_shelves(game TEXT PRIMARY KEY, items TEXT, checked_at TEXT)')
+  db.prepare('INSERT INTO release_shelves VALUES(?,?,?)').run('nte','[{"title":"News"}]','today')
+  await worker.scheduled({},env)
+  assert.deepEqual(await (await get()).json(),[{game:'nte',items:[{title:'News'}],checked_at:'today'}])
+  assert.equal((await worker.fetch(new Request(url,{method:'PUT'}),env)).status,405)
+})

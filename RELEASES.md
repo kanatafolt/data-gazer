@@ -1,0 +1,49 @@
+# 公式リリースの収集
+
+[Sync official releases](.github/workflows/releases.yml) は main で日本時間 00:37、12:37 に実行予定。約6週間ごとの更新に加えて、期間中に追加される後半のガチャや訂正を拾う。手動実行は既定で書き込みなし。game に [ゲームID](shared/games.json) を指定すると1本だけ確認できる。
+
+## 取得先
+
+[取得コード](gazer/release_sources.py) は公式ページが使う日本語の一覧を直接読む。調査時にフィードを確認できたのはアズールプロミリアの Atom。その他は公式サイト上で RSS / Atom の案内を確認できず、HTML またはサイト内部の公開 API を採用した。仕様変更に注意。検索結果や第三者のニュース記事は収集しない。
+
+| ゲーム | 公式の取得先と対象範囲 |
+|---|---|
+| 原神 | [HoYoLAB](https://www.hoyolab.com/home) gids=2。告知とニュース各50件。正式リリース記事に加え、個別イベントと祈願を確認 |
+| 崩壊：スターレイル | HoYoLAB gids=6。更新記事、イベント跳躍、個別イベント |
+| ゼンレスゾーンゼロ | HoYoLAB gids=8。アップデート詳細、期間限定チャンネル、イベント詳細 |
+| 崩壊：ネクサスアニマ | HoYoLAB gids=9。調査時はテスト案内等 |
+| プチプラネット | HoYoLAB gids=10。イベント説明、トラベルパスなど |
+| アークナイツ：エンドフィールド | [お知らせ](https://endfield.gryphline.com/ja-jp/news) 初期表示の埋め込みデータから cid を取得。数字の版がない場合は記事名のバージョン名を利用 |
+| NTE | [ニュース](https://nte.perfectworld.com/jp/article/news/gamenews/index.html) 3ページ、お知らせとイベント各1ページ。中間メンテナンスにも開催情報あり |
+| アズールプロミリア | [Atom](https://azurpromilia.jp/news/feed.xml) の全項目。調査時は直近3件のみ |
+| 白銀の城 | [ニュース](https://silverpalace.elementagames.com/ja-jp/news) の news_list。先頭ページの限定演目・モノローグ等 |
+| カオスゼロナイトメア | [STOVE](https://page.onstove.com/chaoszeronightmare/jp) 日本チャンネル11035の先頭200投稿。運営権限を一覧で照合。原文言語が韓国語の日本語告知も対象 |
+| 無限大ANANTA | [公式ニュース](https://www.anantagame.com/jp/news/) 先頭ページ。調査時は試遊や映像など |
+| アストラエ・オラティオ | [公式ニュース](https://astraeoratio.plaync.com/ja-jp/news) の news_ja、notice_ja、event_ja 各18件まで。管理者記事のみ。CBT のイベントも含む |
+| ファレイドリア | [ネクソンのお知らせ](https://jp.nexon.com/news/) 先頭ページで作品名のある見出しに限定。[公式発表例](https://jp.nexon.com/news/135974)。専用の更新一覧は未確認。調査時は対象なし |
+
+## Release Shelf
+
+[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/updates/) ・ [公開カレンダー](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
+
+[分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。カレンダーは記事公開日を表示する。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文の解析、開催期間の推定、AI、X API は利用しない。
+
+画像は配信元の一覧で取得した URL から直接表示する。NTE は公式の共通画像を使う。画像のない記事や画像取得失敗時はタイトル名のカードを表示する。原文リンクは新しいタブで開く。
+
+## 保存と運用
+
+[記事収集](gazer/release_sync.py) は既存の data-gazer-official 内の独立テーブル release_shelves を初回書き込み時に作成する。ゲームごとに1行、items に記事URL、見出し、公開日、画像URL、カテゴリを JSON 配列で保存し、checked_at に取得日時を記録する。一覧に現れた同じ URL は上書きし、一覧から外れた分を含めて公開日の新しい順に各300件まで保持する。短い一覧は投稿集中時や長期停止時に取りこぼしがあり得る。取得エラー時はそのゲームの旧データを維持し、他ゲームは反映してジョブを失敗にする。
+
+Worker で追加した読み取り専用の /releases.json は専用テーブルだけを読む。動画のデータや収集処理には依存しない。ローカルでの確認には Python 3.12 を使用する。
+
+~~~sh
+python -m unittest test_releases
+python -m gazer.release_sync --game endfield
+python -m gazer.release_sync
+~~~
+
+保存時のみ --write と CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_API_TOKEN が必要。手動実行で保存するには dry_run をオフにする。
+
+## 復旧
+
+[導入直前のタグ](https://github.com/kanatafolt/data-gazer/tree/checkpoint/pre-release-shelf-cfdf017) を参照。停止のみの場合は Sync official releases を無効化する。導入を取り消す場合は PR #1 のマージコミットを main 上で git revert -m 1 し、通常のデプロイで Pages と Worker を戻す。以降の変更は保持する。専用テーブルは旧版から参照されず、動画テーブルを巻き戻す必要はない。

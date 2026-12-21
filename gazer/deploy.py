@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from urllib.error import HTTPError
 
+from .guides import initialize
 from .cloud import NAME, Store, cf, database, encode
 
 
@@ -15,6 +16,7 @@ def main():
             db.query(sql)
             sql = ""
     assert not sql.strip()
+    initialize(db)
     print("D1 ready")
     try:
         sub = cf("/workers/subdomain")["subdomain"]

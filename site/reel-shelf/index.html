@@ -78,6 +78,15 @@
     <select id="edit-game" aria-label="ゲーム"></select>
     <button id="create" hidden>＋ 新規追加</button>
   </div>
+  <div id="channel-pane" hidden>
+    <form id="channel-form" class="edit-line">
+      <input id="channel-input" aria-label="攻略チャンネル" placeholder="YouTube URL・@ハンドル・チャンネルID">
+      <button>＋ 追加</button>
+    </form>
+    <small>保存後、次の収集でこのゲーム名を含む投稿を取得します。収集待ちが続く場合は登録先をご確認ください。</small>
+    <output id="channel-error" aria-live="polite"></output>
+    <div id="channel-list"></div>
+  </div>
   <div id="rules-pane" hidden>
     <div id="rules-guide"></div>
     <div id="rules-list"></div>

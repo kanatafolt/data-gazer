@@ -285,3 +285,10 @@ header label {margin-left:auto;margin-right:24px}
  #types button {padding:0 5px}
  #views button {width:27px}
 }
+#channel-pane {display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+#channel-input,#channel-list .edit-line>div {flex:1;min-width:0;overflow-wrap:anywhere}
+#channel-list {overflow:auto;overscroll-behavior:contain}
+#channel-list .edit-line {padding:12px 0;border-top:1px solid #dddfea;font-size:14px}
+#channel-pane small {display:block;color:#666982;font-size:12px;line-height:1.6}
+#channel-error {color:#ab3649;font-size:13px}
+#channel-list button:last-child {color:#ab3649;background:#fff0f3}

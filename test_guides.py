@@ -1,0 +1,67 @@
+import json
+import time
+import unittest
+from unittest.mock import patch
+
+from gazer import guides
+from test_sync import CHANNEL, DB, item
+
+
+class GuidesTest(unittest.TestCase):
+    def test_titles(self):
+        for game, title in [
+            ("genshin", "【原神/スタレ】"),
+            ("star-rail", "原神・スタレ"),
+            ("star-rail", "Honkai: Star Rail"),
+            ("zenless-zone-zero", "ゼンゼロ攻略"),
+            ("endfield", "【エンフィ】"),
+            ("nte", "#ＮＴＥ配信"),
+            ("nexus-anima", "【ネクアニ】"),
+            ("chaos-zero-nightmare", "カオゼロ"),
+        ]:
+            self.assertTrue(guides.matches(game, title))
+        self.assertFalse(guides.matches("nte", "HUNTER"))
+        self.assertFalse(guides.matches("star-rail", "崩壊：ネクサスアニマ"))
+
+    @patch("gazer.youtube.api")
+    def test_shared_source(self, api):
+        db = DB()
+        guides.initialize(db)
+        db.query("UPDATE guide_games SET targets='[]'")
+        db.query("""UPDATE guide_games SET targets='["source"]' WHERE game IN ('genshin','star-rail')""")
+        guides.initialize(db)
+        now = int(time.time())
+        channel = dict(CHANNEL, status={"privacyStatus": "public"}, statistics={"videoCount": 3})
+
+        def pages(titles):
+            videos = [item(str(i)) for i in range(len(titles))]
+            for video, title in zip(videos, titles):
+                video["snippet"]["localized"]["title"] = title
+            return [{"items": [channel]}, {"items": [{"contentDetails": {"videoId": v["id"]}}
+                                                      for v in videos]}, {"items": videos}]
+
+        api.side_effect = pages(["【原神・スタレ・ゼンゼロ】", "ゼンゼロ", "原神"])
+        self.assertEqual(guides.collect(db, now), 0)
+        self.assertEqual(api.call_count, 3)
+        query = "SELECT game,video_id FROM guide_videos ORDER BY game,video_id"
+        self.assertEqual(db.query(query), [{"game": "genshin", "video_id": "0"},
+                                           {"game": "genshin", "video_id": "2"},
+                                           {"game": "star-rail", "video_id": "0"}])
+        self.assertFalse(db.query("SELECT * FROM official_videos"))
+        db.query("UPDATE guide_games SET targets='[]' WHERE game='genshin'")
+        self.assertEqual(db.query(query), [{"game": "star-rail", "video_id": "0"}])
+        api.side_effect = pages(["原神", "スターレイル", "ゼンゼロ"])
+        self.assertEqual(guides.collect(db, now+60), 0)
+        self.assertEqual(db.query(query), [{"game": "star-rail", "video_id": "1"}])
+        db.query("UPDATE guide_games SET targets='[]'")
+        self.assertFalse(db.query("SELECT * FROM guide_sources"))
+
+    @patch("gazer.youtube.api")
+    def test_handle_merge(self, api):
+        db = DB()
+        guides.initialize(db)
+        db.query("UPDATE guide_games SET targets=? WHERE game='nte'", json.dumps(["@test","source"]))
+        api.return_value = {"items": [CHANNEL]}
+        mapping = guides.resolve(db, db.query("SELECT * FROM guide_games"))
+        self.assertEqual(mapping["source"], ["nte"])
+        self.assertEqual(db.query("SELECT targets FROM guide_games WHERE game='nte'")[0]["targets"], '["source"]')

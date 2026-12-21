@@ -1,8 +1,17 @@
 # Data Gazer
 
-[Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
+[Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/) · [攻略動画を開く](https://kanatafolt.github.io/data-gazer/guides/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
 
 公式ゲーム動画を新着順・ゲーム別・シリーズ別・キャラ別に整理します。シリーズとキャラの個別ページでは「公開日時」を押すたびに新しい順（↓）と古い順（↑）が切り替わります。検索、ゲーム選択、グリッドとリスト、詳細ページ、分類編集を利用できます。表示タブ・ゲーム・動画種別は URL に反映され、再読み込みや共有時にも復元されます。「新着」は日本時間の朝5時を区切りに今日と昨日の投稿です。ショートとライブは初めて選んだときに読み込みます。タイトルにポインターを置くと概要の抜粋も確認できます。
+
+## 攻略動画
+
+左メニューの「Reel Shelf・攻略」から専用ページを開きます。「チャンネル別」→「編集」でゲームを選び、YouTube チャンネルの URL（@ハンドルまたは /channel/UC…）、@ハンドル、チャンネルIDのいずれかを追加します。↑↓で並べ替え、削除や元に戻す操作ができます。ゲームを切り替えて複数の変更をまとめて保存できます。編集キーと90日認証は公式と共通です。
+
+- 上部には登録済みのゲーム、編集画面には全ゲームを表示します。保存後、新規登録は次の同期から収集します。収集待ちが続く場合はIDやハンドルを確認してください。削除はそのゲームにだけ即時反映します。
+- [攻略用の同期](gazer/guides.py) はハンドルをIDに変換し、同じ投稿者の動画・ショート・ライブをまとめて取得します。日本語優先のタイトル全体を正規化し、登録したゲームの名称・略称に一致する組み合わせだけを保存します。複数タイトルに一致すればそれぞれに掲載します。ゲーム名がない投稿は対象外で、比較や雑談の言及は含まれ得ます。
+- guide_games はゲームごとの登録順と独立したキャラ分類、guide_sources は投稿者情報と確認日時・差分取得用の先頭ID、guide_blocks は投稿者×ゲーム×種別ごとの動画です。読み取り用ビューは guide_videos です。初期登録はゲーム作成時だけです。20日で期限切れの投稿者情報と動画を除外・削除し、手入力した登録リストは残します。
+- 攻略側のキャラ別は共通辞書を初期値に使い、公式のPVからの自動登録は行いません。編集内容は攻略ページ内でゲーム単位に共有します。
 
 ## 収集と更新
 
@@ -23,7 +32,7 @@ SELECT game, datetime(full_check,'unixepoch') AS verified_utc,
 
 ## 保存内容と分類
 
-D1 の名前は `data-gazer-official` です。[スキーマ](schema.sql) では channels に対象・チャンネル情報・分類設定を保持します。blocks は種別ごとに最大100動画を1行にまとめて読み取り行数を抑えます。公式用は1 DBで外部キーによる一括削除を利用します。攻略用は未実装です。攻略用も当面は同じ DB に収める想定です。追加時には同じゲームに複数チャンネルを紐付けられるよう、現在のゲームID単位の主キーと配信・編集の対象範囲を見直します。
+D1 の名前は `data-gazer-official` です。[スキーマ](schema.sql) では channels に対象・チャンネル情報・分類設定を保持します。blocks は種別ごとに最大100動画を1行にまとめて読み取り行数を抑えます。公式用は1 DBで外部キーによる一括削除を利用します。攻略用も同じDBを使い、テーブル・配信URL・編集対象を分けています。
 
 別ツールでは読み取り用ビューを使うと1動画1行で参照できます。metadata 内には言語、カテゴリ、配信状態、開始予定・実際の開始と終了など、API から得られた項目もあります。概要は空白と改行を半角スペースにまとめた先頭100文字です。動画と画像の実体、概要全文、APIの生レスポンス、視聴統計は保存しません。
 
@@ -83,5 +92,5 @@ node --test worker.test.mjs
 ## 保持期限と無料枠
 
 - [YouTube Developer Policies III.E.4](https://developers.google.com/youtube/terms/developer-policies) は所有者の認可を受けていない公開データを必要な範囲・量で一時保存し、最長30暦日で更新または削除するよう求めています。20日の期限に [D1 Free の Time Travel](https://developers.cloudflare.com/d1/platform/limits/) の7日を加えても余裕を持たせています。削除済みデータが復元履歴から即時消えるわけではありません。保持期間を守るだけで全条項への適合が確定するわけではありません。複数所有者の横断集約や派生データには別の制約があります。利用範囲を拡大する前に III.E.2、III.E.4 も確認してください。
-- [YouTube のクォータ](https://developers.google.com/youtube/v3/determine_quota_cost) は使用する3種類の list が各1単位、標準枠はこれらを含めて日次10,000単位です。1実行350リクエストで停止します。手動実行や別のアプリも合算されます。規模拡大時は全件照合をチャンネルごとに分散してください。
+- [YouTube のクォータ](https://developers.google.com/youtube/v3/determine_quota_cost) は使用する3種類の list が各1単位、標準枠はこれらを含めて日次10,000単位です。通常は公式と攻略を合計して1実行350リクエスト、攻略の初回取得・明示的な全件再取得時は800で停止します。攻略の全件照合は確認日時の古い順で、残枠に入りきらない見込みなら繰り越します。手動実行や別のアプリも合算されます。1日24回なら、差分23回×3＋全件1回（1＋投稿数を50で割って切り上げた数×2）が投稿者ごとの概算です。対象外のゲームも照合前の投稿数に含みます。大きなチャンネルの繰り越しが続く場合は上限を見直してください。
 - [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) は日次読み取り500万行、書き込み10万行、合計5 GB、最大10 DB、1 DB 500 MB です。[Workers Free](https://developers.cloudflare.com/workers/platform/limits/) は日次10万リクエスト、通常のHTTPリクエストでCPU 10 msです。アクセスが増えた場合は Cloudflare のメトリクスを確認してください。公開APIへのアクセスも消費に含まれます。

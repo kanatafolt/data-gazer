@@ -61,7 +61,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!token) return updateSessionMenu();
     forget.disabled = true;
     try {
-      const response = await fetch(apiBase + '/session', {
+      const response = await fetch(new URL('/session', apiBase), {
         method:'DELETE', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
         headers:{Authorization:'Bearer ' + token}
       });
@@ -78,7 +78,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
 
 function openEditor(initial, characters, initialName) {
-  const editor = $('#editor'), auth = $('#auth');
+  const editor = $('#editor');
+  $('#channel-pane').hidden = true;
+  $('#edit-switch').hidden = $('#edit-game').disabled = false;
   const game = $('#edit-game'), list = $('#edit-list');
   const entries = $('#entries'), find = $('#find'), scope = $('#scope');
   const key = characters ? 'characters' : activeType;
@@ -479,6 +481,135 @@ function openEditor(initial, characters, initialName) {
     row.scrollIntoView({block:'nearest'});
   };
 
+  bindPublish(draft, '/catalog', saved => {
+    for (const c of feed) {
+      c.tables = draft[c.handle];
+      c.catalogSha = saved.sha;
+    }
+    applyCatalog();
+    if (detail) {
+      const id = original[detail.channel.handle][key].lists.find(([,n]) => n === detail.name)?.[0];
+      const name = detail.channel.tables[key].lists.find(([k]) => k === id)?.[1];
+      if (name) {
+        detail.name = name;
+        window.history.replaceState(null, '', groupURL(detail.mode, detail.channel, name));
+      } else if (id) exitDetail();
+      delete $('#detail').dataset.route;
+    }
+    history.length = 0;
+  });
+  editor.showModal();
+  selectGame();
+}
+
+function channelTarget(text) {
+  let value = text.trim();
+  if (/^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\//i.test(value)) {
+    try {
+      const url = new URL(value.replace(/^(?!https?:\/\/)/i, 'https://'));
+      const [,first,second] = url.pathname.split('/');
+      value = decodeURIComponent(first === 'channel' ? second || '' : first);
+    } catch { return ''; }
+  }
+  return /^(?:UC[\w-]{22}|@[\p{L}\p{M}\p{N}_.·-]{1,100})$/u.test(value) ? value : '';
+}
+
+function openChannels(initial) {
+  const editor = $('#editor'), game = $('#edit-game'), input = $('#channel-input');
+  const draft = Object.fromEntries(feed.map(c => [c.handle, c.channels.map(t => t.id)]));
+  const sources = new Map(feed.flatMap(c => c.channels.map(t => [t.id,t])));
+  const history = [];
+  const warn = e => { if (history.length) e.preventDefault(); };
+  window.addEventListener('beforeunload', warn);
+  editor.onclose = () => window.removeEventListener('beforeunload', warn);
+  editor.oncancel = e => { e.preventDefault(); $('#dismiss').click(); };
+  $('#dismiss').onclick = () => {
+    if (!history.length || confirm('未保存の変更をすべて破棄して閉じますか？')) editor.close();
+  };
+  $('#editor-title').textContent = '攻略チャンネルの編集';
+  $('#edit-switch').hidden = $('#video-pane').hidden = $('#rules-pane').hidden = $('#create').hidden = true;
+  $('#channel-pane').hidden = game.disabled = false;
+  game.replaceChildren(...feed.map(c => new Option(c.name, c.handle)));
+  game.value = initial.handle;
+  function change(next) {
+    history.push([game.value,draft[game.value]]);
+    draft[game.value] = next;
+    draw();
+  }
+  function draw() {
+    const current = feed.find(c => c.handle === game.value);
+    const ids = draft[game.value];
+    $('#channel-error').textContent = input.value = '';
+    $('#changes').textContent = history.length ? '未保存 ' + history.length + ' 件' : '変更なし';
+    $('#undo').disabled = $('#publish').disabled = !history.length;
+    $('#channel-list').replaceChildren(...ids.map((id,i) => {
+      const row = document.createElement('div');
+      row.className = 'edit-line';
+      const label = document.createElement('div');
+      const source = current.channels.find(c => c.id === id);
+      const creator = sources.get(id);
+      const name = creator?.name || id;
+      label.textContent = name;
+      const info = document.createElement('small');
+      const count = current.videos.filter(v => v.cid === id && v.type === activeType).length;
+      info.textContent = (creator?.handle || id) + ' ・ ' + (!source || source.pending
+        ? '収集待ち' : kinds[activeType] + ' ' + count + ' 本');
+      label.append(info);
+      row.append(label);
+      for (const [text,delta] of [['↑',-1],['↓',1],['削除',0]]) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.setAttribute('aria-label', name + (delta ? delta < 0 ? 'を上へ' : 'を下へ' : 'を削除'));
+        button.disabled = !ids[i+delta];
+        button.onclick = () => {
+          if (!delta && !confirm(current.name + 'から「' + name + '」と掲載動画を外しますか？')) return;
+          const next = ids.slice();
+          next.splice(i,1);
+          if (delta) next.splice(i+delta,0,id);
+          change(next);
+          $('#channel-list').children[i+delta]?.scrollIntoView({block:'nearest'});
+        };
+        row.append(button);
+      }
+      return row;
+    }));
+  }
+  game.onchange = draw;
+  $('#undo').onclick = () => {
+    const [key,before] = history.pop();
+    game.value = key;
+    draft[key] = before;
+    draw();
+  };
+  $('#channel-form').onsubmit = e => {
+    e.preventDefault();
+    const target = channelTarget(input.value);
+    const error = $('#channel-error');
+    if (!target) {
+      error.textContent = 'チャンネルのURL、@ハンドル、UCで始まるIDを入力してください。';
+      return;
+    }
+    const id = target.startsWith('@') ? [...sources.values()].find(c =>
+      normalize(c.handle || c.id) === normalize(target))?.id || target : target;
+    const ids = draft[game.value];
+    if (ids.some(t => t === id || (t.startsWith('@') && normalize(t) === normalize(id)))) {
+      error.textContent = 'このゲームには登録済みです。';
+      return;
+    }
+    change([...ids,id]);
+    $('#channel-list').lastElementChild.scrollIntoView({block:'nearest'});
+  };
+  bindPublish(draft, '/channels', () => {
+    history.length = 0;
+    location.replace(listURL(collectionMode, draft[game.value].length ? {handle:game.value} : null, activeType));
+    location.reload();
+  });
+  draw();
+  editor.showModal();
+}
+
+function bindPublish(draft, path, apply) {
+  const editor = $('#editor'), auth = $('#auth');
   let session;
   function showCredential(token) {
     session = token;
@@ -508,7 +639,7 @@ function openEditor(initial, characters, initialName) {
     let saved;
     let message = 'D1 に保存し、公開しました。';
     try {
-      saved = await saveCatalog(draft, feed[0].catalogSha, token, remember);
+      saved = await saveCatalog(path, draft, feed[0].catalogSha, token, remember);
     } catch (error) {
       if (error.status === 403 && session) {
         try {
@@ -534,32 +665,16 @@ function openEditor(initial, characters, initialName) {
         message += ' このブラウザには認証情報を保存できませんでした。';
       }
     }
-    for (const c of feed) {
-      c.tables = draft[c.handle];
-      c.catalogSha = saved.sha;
-    }
-    applyCatalog();
-    if (detail) {
-      const id = original[detail.channel.handle][key].lists.find(([,n]) => n === detail.name)?.[0];
-      const name = detail.channel.tables[key].lists.find(([k]) => k === id)?.[1];
-      if (name) {
-        detail.name = name;
-        window.history.replaceState(null, '', groupURL(detail.mode, detail.channel, name));
-      } else if (id) exitDetail();
-      delete $('#detail').dataset.route;
-    }
-    history.length = 0;
+    apply(saved);
     auth.close();
     editor.close();
     render();
     statusLine.textContent = message;
   };
-  editor.showModal();
-  selectGame();
 }
 
-async function saveCatalog(data, sha, token, remember) {
-  const response = await fetch(apiBase + '/catalog', {
+async function saveCatalog(path, data, sha, token, remember) {
+  const response = await fetch(apiBase + path, {
     method:'PUT', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
     headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
     body:JSON.stringify({data, sha, remember})

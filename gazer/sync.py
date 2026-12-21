@@ -7,7 +7,7 @@ import time
 
 from shared.games import GAMES
 
-from . import youtube
+from . import guides, youtube
 from .catalog import complete_catalog
 from .cloud import Store, cf, database, encode
 from .discover import discover, pv_name
@@ -77,16 +77,10 @@ def publish(db, row, channel, now, full):
     revision = secrets.token_hex(8)
     blocks = []
     for kind in ("feed", "short", "live"):
-        items = [v for v in videos if (v["type"] if v["type"] in ("live", "short") else "feed") == kind]
+        items = [v for v in videos if youtube.block_kind(v) == kind]
         for part in range(0, len(items), 100):
             blocks.append([kind, part, items[part : part + 100]])
-    for i in range(0, len(blocks), 6):
-        db.query(
-            """INSERT OR REPLACE INTO staging(revision,kind,part,payload)
-            SELECT ?,value->>0,value->>1,value->2 FROM json_each(?)""",
-            revision,
-            encode(blocks[i : i + 6]),
-        )
+    youtube.stage(db, revision, blocks)
     args = (encode(meta), encode(tables), now, now if full else row["full_check"], revision)
     if row.get("revision"):
         updated = db.query(
@@ -151,6 +145,8 @@ def main():
         except Exception as exc:
             failed += 1
             print("::error::", row["game"], type(exc).__name__, getattr(exc, "code", ""), flush=True)
+    print("Official requests", youtube.calls)
+    failed += guides.collect(db, now)
     print("YouTube requests", youtube.calls)
     size = cf("/d1/database/" + uuid).get("file_size")
     if size:

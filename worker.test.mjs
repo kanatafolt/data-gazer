@@ -5,21 +5,7 @@ import {readFileSync} from 'node:fs'
 import worker from './worker.mjs'
 
 test('D1 read, authenticated edit, stale revision and independent expiration', async () => {
-  const db = new DatabaseSync(':memory:')
-  db.exec(readFileSync('schema.sql','utf8'))
-  const env = {DB:{
-    prepare(sql) {
-      const stmt = db.prepare(sql)
-      let args = []
-      return {
-        bind(...a) { args=a; return this },
-        first(k) { const row=stmt.get(...args); return k ? row[k] : row },
-        run() { return {meta:stmt.run(...args)} },
-        all() { return {results:stmt.all(...args)} }
-      }
-    },
-    batch(statements) { return statements.map(s=>s.all()) }
-  }}
+  const {db,env} = setup()
   const tables = {video:{lists:[['その他','その他']],overrides:{}},
                   short:{lists:[['その他','その他']],overrides:{}},characters:{lists:[],overrides:{}}}
   for (let i=0;i<2;i++) {
@@ -100,4 +86,58 @@ test('D1 read, authenticated edit, stale revision and independent expiration', a
   assert.deepEqual(await get('feed'),[])
   await worker.scheduled({},env)
   assert.equal(db.prepare('SELECT count(*) AS n FROM blocks').get().n,0)
+})
+
+function setup() {
+  const db = new DatabaseSync(':memory:')
+  db.exec(readFileSync('schema.sql','utf8'))
+  const env = {DB:{
+    prepare(sql) {
+      const stmt = db.prepare(sql)
+      let args = []
+      return {
+        bind(...a) { args=a; return this },
+        first(k) { const row=stmt.get(...args); return k ? row[k] : row },
+        run() { return {meta:stmt.run(...args)} },
+        all() { return {results:stmt.all(...args)} }
+      }
+    },
+    batch(statements) { return statements.map(s=>s.all()) }
+  }}
+  return {db,env}
+}
+
+test('guide lists share authentication but isolate edits, formats and revisions', async () => {
+  const {db,env} = setup()
+  const id = 'UC'+'a'.repeat(22)
+  for (const game of ['one','two']) {
+    db.prepare("INSERT INTO guide_games VALUES(?,1,?,?,'{}','{}',?)")
+      .run(game,game,JSON.stringify([id]),'a'.repeat(16))
+  }
+  db.prepare("INSERT INTO guide_sources VALUES(?,?,unixepoch(),?)")
+    .run(id,JSON.stringify({name:'creator',games:['one','two']}),'b'.repeat(16))
+  for (const game of ['one','two'])
+    db.prepare("INSERT INTO guide_blocks VALUES(?,?,'live',0,?)").run(id,game,'[{"id":"v"}]')
+  const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
+  const get = async path => (await worker.fetch(new Request('https://example.org/guides/'+path+'.json'),env)).json()
+  const sha = (await get('versions')).catalog
+  assert.equal((await get('feed'))[0].catalogSha,sha)
+  assert.equal((await get('feed'))[0].channels[0].name,'creator')
+  const put = (data,token=key,revision=sha,path='channels') =>
+    worker.fetch(new Request('https://example.org/guides/'+path,{
+      method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({data,sha:revision})
+    }),env)
+  const data = {one:[],two:['@テスト',id]}
+  assert.equal((await put(data,'bad')).status,403)
+  assert.equal((await put({...data,one:[id,id]})).status,422)
+  assert.equal((await put(data)).status,200)
+  assert.equal((await put(data)).status,409)
+  assert.deepEqual(await get('live'),{one:[],two:[{id:'v'}]})
+  const t = {characters:{lists:[],overrides:{}}}
+  const saved = await put({one:t,two:t},key,(await get('versions')).catalog,'catalog')
+  assert.equal((await saved.json()).sha,(await get('versions')).catalog)
+  db.exec('UPDATE guide_sources SET full_check=0')
+  assert.deepEqual(await get('live'),{one:[],two:[]})
+  await worker.scheduled({},env)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM guide_blocks').get().n,0)
 })

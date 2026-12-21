@@ -1,4 +1,7 @@
 const apiBase = document.querySelector('meta[name=api]').content;
+const guides = apiBase.endsWith('/guides');
+const collectionMode = guides ? '#channels' : '#series';
+const collectionLabel = guides ? 'チャンネル' : 'シリーズ';
 const $ = selector => document.querySelector(selector);
 const search = $('input');
 const results = $('section');
@@ -90,7 +93,8 @@ function card({channel, video}) {
   image.onerror = () => image.remove();
   if (video.thumbnail_url) image.src = video.thumbnail_url;
   else image.remove();
-  tile.querySelector('b').append(channelLink(channel));
+  tile.querySelector('b').append(channelLink(guides
+    ? {name:video.series, channelId:video.cid} : channel));
   watch.textContent = video.title;
   watch.title = [video.title, video.description_preview].filter(Boolean).join('\n');
   const time = tile.querySelector('time');
@@ -108,7 +112,7 @@ function card({channel, video}) {
 }
 
 const normalize = value => value.normalize('NFKC').toLowerCase().trim();
-const modes = ['#latest', '#games', '#series', '#characters'];
+const modes = ['#latest', '#games', collectionMode, '#characters'];
 let selected = null;
 let listView = false;
 
@@ -141,7 +145,7 @@ function gameButton(c) {
 function gameTitle(c) {
   const title = document.createElement('h2');
   title.className = 'game-title';
-  title.append(badge(c), channelLink(c));
+  title.append(badge(c), guides ? c.name : channelLink(c));
   return title;
 }
 
@@ -225,9 +229,9 @@ function navigate() {
   const game = params.get('game')?.toLowerCase();
   const type = params.get('type');
   const name = params.get('name');
-  selected = feed.find(c => c.handle.toLowerCase() === game) || null;
+  selected = feed.find(c => c.handle.toLowerCase() === game && (!guides || c.channels.length)) || null;
   activeType = [...$('#types').children].some(button => button.dataset.type === type) ? type : 'video';
-  const supportsDetail = mode === '#characters' || (mode === '#series' && ['video','short'].includes(activeType));
+  const supportsDetail = mode === '#characters' || (mode === collectionMode && (guides || ['video','short'].includes(activeType)));
   if (selected && name && supportsDetail) {
     if (!detail) returnSearch = search.value;
     detail = {channel:selected, name, mode};
@@ -265,6 +269,20 @@ function assignments(table, video, characters, preview) {
 
 function applyCatalog() {
   for (const channel of feed) {
+    if (guides) {
+      const creators = new Map();
+      for (const c of channel.channels) {
+        c.label = channel.channels.some(other => other !== c && other.name === c.name)
+          ? c.name + ' (' + c.id + ')' : c.name;
+        creators.set(c.id, c);
+      }
+      channel.videos.sort((a,b) => b.order - a.order);
+      for (const v of channel.videos) {
+        const creator = creators.get(v.cid);
+        v.series = creator.label;
+        v.creatorHandle = creator.handle;
+      }
+    }
     if (!channel.tables) continue;
     const maps = Object.fromEntries(Object.entries(channel.tables).map(([key, t]) => [key, new Map(t.lists)]));
     // Recompute with the latest D1 catalog, including newly loaded formats.
@@ -283,6 +301,7 @@ function applyCatalog() {
 function listNames(channel, byCharacter, present) {
   // Feed order is newest first. The first occurrence is each character's latest post.
   if (byCharacter) return [...present].sort((a,b) => Number(a === '未分類') - Number(b === '未分類'));
+  if (guides) return channel.channels.map(c => c.label).filter(name => present.has(name));
   const rows = channel.tables?.[activeType]?.lists;
   return rows ? rows.map(([, name]) => name).filter(name => present.has(name)) : [...present];
 }
@@ -292,7 +311,7 @@ function videoLists(video, byCharacter) {
 }
 
 function fillTabs(tabs, channel, mode, names, name) {
-  tabs.setAttribute('aria-label', channel.name + '・' + (mode === '#characters' ? 'キャラ' : 'シリーズ') + '選択');
+  tabs.setAttribute('aria-label', channel.name + '・' + (mode === '#characters' ? 'キャラ' : collectionLabel) + '選択');
   const strip = document.createElement('div');
   for (const key of names) {
     const link = document.createElement('a');
@@ -341,7 +360,7 @@ function showDetailTabs() {
   const byCharacter = mode === '#characters';
   const videos = channel.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)));
   const names = listNames(channel, byCharacter, new Set(videos.flatMap(v => videoLists(v, byCharacter))));
-  const label = byCharacter ? 'キャラ' : 'シリーズ';
+  const label = byCharacter ? 'キャラ' : collectionLabel;
   $('.back').href = listURL(mode, channel, activeType);
   $('.back').textContent = '‹ ' + label + '一覧に戻る';
   const tabs = $('#mini-tabs');
@@ -454,19 +473,20 @@ function collection({c, categories, names}, mode) {
 function render() {
   const mode = currentMode();
   const game = selected;
+  const visibleGames = feed.filter(c => !guides || c.channels.length);
   const panel = $('#detail');
   panel.hidden = !detail;
   if (!detail) delete panel.dataset.route;
-  document.title = detail ? detail.name + ' | ' + game.name + ' | Reel Shelf' : '最新動画 | Reel Shelf';
+  document.title = detail ? detail.name + ' | ' + game.name + ' | Reel Shelf' : guides ? '攻略動画 | Reel Shelf' : '最新動画 | Reel Shelf';
   const byCharacter = mode === '#characters';
-  const grouped = mode === '#games' || mode === '#series' || byCharacter;
-  const series = mode === '#series' && ['video', 'short'].includes(activeType);
+  const grouped = mode === '#games' || mode === collectionMode || byCharacter;
+  const series = mode === collectionMode && (guides || ['video', 'short'].includes(activeType));
   for (const button of $('#types').children) {
     button.setAttribute('aria-pressed', button.dataset.type === activeType);
   }
   const query = normalize(search.value);
   mark('#tabs', Math.max(0, modes.indexOf(mode)));
-  mark('#filters', feed.indexOf(game) + 1);
+  mark('#filters', visibleGames.indexOf(game) + 1);
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
   $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.rules;
@@ -485,16 +505,16 @@ function render() {
   const groups = feed.filter(c => !game || game === c).map(c => {
     const filtered = c.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)) && (!detail ||
       (byCharacter ? characterNames(v).includes(detail.name) : (v.series || 'その他') === detail.name)))
-      .filter(v => normalize([c.name, c.handle, v.title, v.series, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
+      .filter(v => normalize([c.name, c.handle, v.title, v.series, v.creatorHandle, ...(byCharacter ? characterNames(v) : [])].join(' ')).includes(query));
     const items = filtered.map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
   const lists = !detail && (series || byCharacter) ? groups.map(g => groupLists(g, byCharacter)) : [];
   // Use exactly the same game and list as the first visible shelf, including search results.
-  const editGame = game || lists[0]?.c || feed[0];
+  const editGame = game || lists[0]?.c || visibleGames[0] || feed[0];
   const editName = detail?.name ?? lists[0]?.names[0];
-  $('#edit').onclick = () => openEditor(editGame, byCharacter, editName);
+  $('#edit').onclick = () => guides && series ? openChannels(editGame) : openEditor(editGame, byCharacter, editName);
   if (detail) {
     grid(order.ariaPressed === 'true' ? [...matches].reverse() : matches);
     if (panel.dataset.route !== location.hash) {
@@ -518,7 +538,8 @@ function render() {
   }
   updateRecent();
   $('#count').textContent = matches.length + ' 本';
-  statusLine.textContent = matches.length ? '' : '該当する動画がありません。';
+  statusLine.textContent = matches.length ? '' : guides && series && !visibleGames.length
+    ? '「編集」から攻略チャンネルを追加してください。' : '該当する動画がありません。';
 }
 
 const syncButton = $('#sync');
@@ -573,13 +594,14 @@ function installFeed(data) {
   const previous = selected;
   feed = data;
   applyCatalog();
-  selected = feed.find(c => c.handle === previous?.handle) || null;
+  selected = feed.find(c => c.handle === previous?.handle && (!guides || c.channels.length)) || null;
   if (detail) {
     const channel = feed.find(c => c.handle === detail.channel.handle);
     const key = detail.mode === '#characters' ? 'characters' : activeType;
     const id = detail.channel.tables[key]?.lists.find(([,n]) => n === detail.name)?.[0];
     const name = id ? channel?.tables[key]?.lists.find(([k]) => k === id)?.[1] : detail.name;
-    if (!channel || !name) exitDetail();
+    if (!channel || !name || (guides && detail.mode === collectionMode &&
+        !channel.channels.some(c => c.label === name))) exitDetail();
     else {
       detail = {channel, name, mode:detail.mode};
       history.replaceState(null, '', groupURL(detail.mode, channel, name));
@@ -592,7 +614,7 @@ function installFeed(data) {
   gameButton(null);
   feed.forEach((c,i) => {
     c.color = colors[i % colors.length];
-    gameButton(c);
+    if (!guides || c.channels.length) gameButton(c);
   });
 }
 

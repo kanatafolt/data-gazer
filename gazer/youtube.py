@@ -7,10 +7,12 @@ import time
 from datetime import datetime
 from urllib import error, parse, request
 
+from .cloud import encode
 from .characters import characters
 from .series import category
 
 calls = 0
+limit = 350
 
 
 def api(resource, **params):
@@ -18,7 +20,7 @@ def api(resource, **params):
     url = "https://www.googleapis.com/youtube/v3/" + resource + "?" + parse.urlencode(params)
     req = request.Request(url, headers={"X-Goog-Api-Key": os.environ["YOUTUBE_DATA_API_KEY"]})
     for attempt in range(4):
-        if calls >= 350:
+        if calls >= limit:
             raise RuntimeError("Run quota limit")
         calls += 1
         try:
@@ -117,10 +119,16 @@ def video(item, game, old):
     return {k: v for k, v in result.items() if v is not None}
 
 
-def refresh(game, channel, existing, full):
+def refresh(game, channel, existing, full, markers=(), head=None):
     playlist = channel["contentDetails"]["relatedPlaylists"]["uploads"]
-    ids = list(uploads(playlist, set() if full else set(existing)))
+    ids = list(uploads(playlist, set() if full else set(existing).union(markers)))
+    if head is not None:
+        head.extend(ids[:3])
     recent = ids if full else [v for i, v in enumerate(ids) if i < 15 or v not in existing]
+    if markers and not full:
+        # A creator may post many unrelated videos between matching ones.
+        boundary = next((i for i, vid in enumerate(ids) if vid in markers), len(ids))
+        recent = ids[:max(15, boundary)]
     targets = list(dict.fromkeys(recent + [k for k, v in existing.items() if full or v.get("state")]))
     output = existing.copy()
     for i in range(0, len(targets), 50):
@@ -144,3 +152,17 @@ def refresh(game, channel, existing, full):
             ):
                 output[vid] = video(item, game, existing.get(vid, {}))
     return sorted(output.values(), key=lambda v: -v["order"])
+
+
+def block_kind(v):
+    return v["type"] if v["type"] in ("live", "short") else "feed"
+
+
+def stage(db, revision, blocks):
+    for i in range(0, len(blocks), 6):
+        db.query(
+            """INSERT OR REPLACE INTO staging(revision,kind,part,payload)
+            SELECT ?,value->>0,value->>1,value->2 FROM json_each(?)""",
+            revision,
+            encode(blocks[i : i + 6]),
+        )

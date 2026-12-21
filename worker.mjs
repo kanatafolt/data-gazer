@@ -28,7 +28,80 @@ async function issueSession(db, key) {
   return row && {token, expires:row.expires}
 }
 
-async function save(request, db) {
+const guideVersion = `SELECT
+  (SELECT group_concat(revision,'') FROM (SELECT revision FROM guide_games ORDER BY position,game))
+  || coalesce((SELECT group_concat(revision,'') FROM
+      (SELECT revision FROM guide_sources WHERE ${active} ORDER BY cid)), '') AS revision`
+
+async function saveGuides(db, sha, data, channels) {
+  const {results} = await db.prepare('SELECT game FROM guide_games').all()
+  const changes = {}
+  for (const {game} of results) {
+    const entry = data?.[game]
+    if (channels) {
+      if (!Array.isArray(entry) || entry.some(t=>typeof t !== 'string' ||
+          !/^(?:UC[\w-]{22}|@[\p{L}\p{M}\p{N}_.·-]{1,100})$/u.test(t)) ||
+          new Set(entry.map(t=>t.startsWith('@') ? t.toLowerCase() : t)).size !== entry.length)
+        return reply(null,422)
+      changes[game] = entry
+    } else {
+      const t = entry?.characters
+      if (!Array.isArray(t?.lists) || !t.overrides) return reply(null,422)
+      const ids = new Map(t.lists)
+      if (ids.size !== t.lists.length || Object.values(t.overrides).some(keys=>
+          !Array.isArray(keys) || keys.some(k=>!ids.has(k)))) return reply(null,422)
+      for (const rule of Object.values(t.conditions || {}))
+        if (!Array.isArray(rule.terms) || rule.terms.some(s=>typeof s !== 'string' || !s.trim()))
+          return reply(null,422)
+      changes[game] = {characters:t}
+    }
+  }
+  const column = channels ? 'targets' : 'catalog'
+  const next = crypto.randomUUID().replaceAll('-','').slice(0,16)
+  const result = await db.prepare(`UPDATE guide_games SET ${column}=(SELECT value FROM json_each(?) WHERE key=game),
+    revision=? WHERE (${guideVersion})=?`).bind(JSON.stringify(changes),next,sha).run()
+  if (!result.meta.changes) return reply(null,409)
+  // Channel removal can also invalidate source revisions. The client reloads after it.
+  return {sha:next.repeat(results.length)+sha.slice(results.length*16)}
+}
+
+async function guides(request, db, path) {
+  const kind = /^\/(feed|short|live|versions)\.json$/.exec(path)?.[1]
+  if (!kind) return reply(null,404)
+  const validator = request.headers.get('If-None-Match')
+  if (validator || kind === 'versions') {
+    const id = await db.prepare(guideVersion).first('revision')
+    if (kind === 'versions') return reply(JSON.stringify({feed:id,short:id,live:id,catalog:id}))
+    const current = listHeaders(kind,id)
+    if (validator === current.ETag) return new Response(null,{status:304,headers:current})
+  }
+  const [games,sources,blocks] = await db.batch([
+    db.prepare('SELECT * FROM guide_games ORDER BY position,game'),
+    db.prepare('SELECT cid,meta,revision FROM guide_sources WHERE '+active+' ORDER BY cid'),
+    db.prepare(`SELECT game,payload FROM guide_blocks JOIN guide_sources USING(cid)
+      WHERE kind=? AND ${active} ORDER BY game,cid,part`).bind(kind)
+  ])
+  const sha = [...games.results,...sources.results].map(row=>row.revision).join('')
+  const creators = new Map(sources.results.map(({cid,meta})=>[cid,JSON.parse(meta)]))
+  const groups = new Map(games.results.map(g=>[g.game,[]]))
+  for (const {game,payload} of blocks.results) groups.get(game).push(payload.slice(1,-1))
+  const feed = kind === 'feed'
+  const items = games.results.map(({game,name,targets,catalog,rules})=>{
+    const videos = '['+groups.get(game).join(',')+']'
+    if (!feed) return JSON.stringify(game)+':'+videos
+    const channels = JSON.parse(targets).map(id=>{
+      const c = creators.get(id)
+      return {id,name:c?.name || id,handle:c?.handle,pending:!c?.games.includes(game)}
+    })
+    const meta = JSON.stringify({name,handle:game,channels,catalogSha:sha})
+    return meta.slice(0,-1)+',"tables":'+catalog+',"rules":'+rules+',"videos":'+videos+'}'
+  })
+  return new Response(feed ? '['+items.join(',')+']' : '{'+items.join(',')+'}', {
+    headers:listHeaders(kind,sha)
+  })
+}
+
+async function save(request, db, path) {
   const key = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('Authorization') || '')?.[1]
   const token = sessionToken(request)
   if (token) {
@@ -40,6 +113,15 @@ async function save(request, db) {
   const text = await request.text()
   if (text.length > 250000) return reply(null,413)
   const {sha, data, remember} = JSON.parse(text)
+  const saved = path === '/catalog' ? await saveOfficial(db,sha,data)
+    : await saveGuides(db,sha,data,path === '/guides/channels')
+  if (saved instanceof Response) return saved
+  // A session failure must not report a committed edit as failed.
+  if (key && remember === true) saved.session = await issueSession(db,key).catch(()=>null)
+  return reply(JSON.stringify(saved))
+}
+
+async function saveOfficial(db,sha,data) {
   const {results} = await db.prepare("SELECT game,meta FROM channels WHERE "+active+" ORDER BY position,game").all()
   const changes = {}
   for (const {game, meta} of results) {
@@ -64,10 +146,7 @@ async function save(request, db) {
   const result = await db.prepare(`UPDATE channels SET catalog=(SELECT value FROM json_each(?) WHERE key=game),
     revision=? WHERE ${active} AND (${version})=?`).bind(JSON.stringify(changes),next,sha).run()
   if (!result.meta.changes) return reply(null,409)
-  const saved = {sha:next.repeat(result.meta.changes)}
-  // A session failure must not report a committed edit as failed.
-  if (key && remember === true) saved.session = await issueSession(db,key).catch(()=>null)
-  return reply(JSON.stringify(saved))
+  return {sha:next.repeat(result.meta.changes)}
 }
 
 // A private browser cache may reuse the body only after checking D1.
@@ -91,8 +170,10 @@ async function serve(request, db) {
     await db.prepare('DELETE FROM editor_sessions WHERE digest=?').bind(await sessionDigest(token)).run()
     return reply(null,204)
   }
-  if (path === '/catalog' && request.method === 'PUT') return save(request,db)
+  if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
+    return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path.startsWith('/guides/')) return guides(request,db,path.slice(7))
   if (path === '/versions.json') {
     const id = await db.prepare(version).first('revision')
     return reply(JSON.stringify({feed:id,short:id,live:id,catalog:id}))
@@ -128,6 +209,7 @@ export default {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM editor_sessions WHERE expires<=unixepoch()'),
       env.DB.prepare('DELETE FROM channels WHERE full_check<=unixepoch()-20*86400'),
+      env.DB.prepare('DELETE FROM guide_sources WHERE full_check<=unixepoch()-20*86400'),
       env.DB.prepare('DELETE FROM pending WHERE created<=unixepoch()-7*86400'),
       env.DB.prepare('DELETE FROM staging WHERE created<=unixepoch()-3600')
     ])

@@ -93,8 +93,12 @@ function card({channel, video}) {
   image.onerror = () => image.remove();
   if (video.thumbnail_url) image.src = video.thumbnail_url;
   else image.remove();
-  tile.querySelector('b').append(channelLink(guides
-    ? {name:video.series, channelId:video.cid} : channel));
+  const credit = tile.querySelector('b');
+  if (guides) {
+    credit.className = 'creator';
+    if (currentMode() === '#latest') credit.append(channel.name + ' ・ ');
+    credit.append(channelLink({name:video.series, channelId:video.cid}));
+  } else credit.append(channelLink(channel));
   watch.textContent = video.title;
   watch.title = [video.title, video.description_preview].filter(Boolean).join('\n');
   const time = tile.querySelector('time');
@@ -509,7 +513,17 @@ function render() {
     const items = filtered.map(video => ({video, channel:c}));
     return {c, items};
   }).filter(group => group.items.length);
-  const matches = groups.flatMap(group => group.items);
+  let matches = groups.flatMap(group => group.items);
+  if (guides && !grouped && !game) {
+    // Multi-game posts have one card in the combined timeline, one per game elsewhere.
+    const unique = new Map();
+    for (const item of matches) {
+      const existing = unique.get(item.video.id);
+      if (existing) existing.channel = {...existing.channel, name:existing.channel.name + ' / ' + item.channel.name};
+      else unique.set(item.video.id, item);
+    }
+    matches = [...unique.values()];
+  }
   const lists = !detail && (series || byCharacter) ? groups.map(g => groupLists(g, byCharacter)) : [];
   // Use exactly the same game and list as the first visible shelf, including search results.
   const editGame = game || lists[0]?.c || visibleGames[0] || feed[0];

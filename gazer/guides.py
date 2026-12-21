@@ -66,11 +66,18 @@ def initialize(db):
 
 def resolve(db, games):
     aliases = {}
+    failures = 0
     for row in games:
         targets = json.loads(row["targets"])
         for target in targets:
             if target.startswith("@") and target not in aliases:
-                items = youtube.api("channels", part="id", forHandle=target)["items"]
+                try:
+                    items = youtube.api("channels", part="id", forHandle=target)["items"]
+                except Exception as exc:
+                    failures += 1
+                    print("::error::Guide handle lookup", row["game"], type(exc).__name__)
+                    aliases[target] = target
+                    continue
                 aliases[target] = items[0]["id"] if items else target
                 if not items:
                     print("::warning::Unresolved guide handle for", row["game"])
@@ -80,11 +87,15 @@ def resolve(db, games):
                 WHERE game=? AND revision=? RETURNING game""", encode(ids), row["game"], row["revision"]):
                 raise RuntimeError("Concurrent guide edit")
         row["ids"] = ids
-    return {cid: [g["game"] for g in games if cid in g["ids"]]
-            for row in games for cid in row["ids"] if not cid.startswith("@")}
+    mapping = {}
+    for row in games:
+        for cid in row["ids"]:
+            if not cid.startswith("@"):
+                mapping.setdefault(cid, []).append(row["game"])
+    return mapping, failures
 
 
-def publish(db, cid, games, row, now):
+def publish(db, cid, games, row, now, reserved=0):
     items = youtube.api("channels", part="snippet,contentDetails,status,statistics", id=cid, hl="ja")["items"]
     if not items or items[0]["status"]["privacyStatus"] != "public":
         db.query("DELETE FROM guide_sources WHERE cid=?", cid)
@@ -97,7 +108,7 @@ def publish(db, cid, games, row, now):
     full = (not row or previous.get("games") != games or now-row["full_check"] >= 86400
             or os.getenv("FULL") == "true")
     pages = (int(channel["statistics"]["videoCount"]) + 49) // 50
-    if full and youtube.calls + 2*pages > youtube.limit:
+    if full and youtube.calls + 2*pages + reserved > youtube.limit:
         print("::warning::Deferring full guide scan", cid)
         if not row:
             return
@@ -144,15 +155,16 @@ def publish(db, cid, games, row, now):
 def collect(db, now):
     db.query("DELETE FROM guide_sources WHERE full_check<=unixepoch()-20*86400")
     games = db.query("SELECT * FROM guide_games ORDER BY position")
-    mapping = resolve(db, games)
+    mapping, failures = resolve(db, games)
     rows = {r["cid"]: r for r in db.query("SELECT * FROM guide_sources")}
     # Bootstrap and explicit rebuilds may include every channel on the same run.
     if not rows or os.getenv("FULL") == "true":
         youtube.limit = 800
-    failures = 0
-    for cid in sorted(mapping, key=lambda k: rows.get(k, {}).get("full_check", 0)):
+    ordered = sorted(mapping, key=lambda k: rows.get(k, {}).get("full_check", 0))
+    for index, cid in enumerate(ordered):
         try:
-            publish(db, cid, mapping[cid], rows.get(cid), now)
+            # Leave room for the normal channel, playlist and video requests of later creators.
+            publish(db, cid, mapping[cid], rows.get(cid), now, 3 * (len(ordered) - index - 1))
         except Exception as exc:
             failures += 1
             print("::error::guide", cid, type(exc).__name__, getattr(exc, "code", ""), flush=True)

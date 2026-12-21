@@ -73,7 +73,7 @@ footer {margin:44px 0;padding-top:20px;border-top:1px solid #dddfea;line-height:
 #filters button[aria-pressed=true] {color:white;background:var(--accent);border-color:var(--accent)}
 .badge {position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;color:white;font:bold 12px Arial;overflow:hidden}
 .badge img {position:absolute;width:100%;height:100%;object-fit:cover}
-#views[hidden],.row b {display:none}
+#views[hidden],.row b:not(.creator) {display:none}
 .shelves {display:block}
 article {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-bottom:28px}
 article>h2,.controls {display:flex;align-items:center;gap:10px;margin:0}
@@ -158,7 +158,7 @@ html {scrollbar-gutter:stable}
 #date-order:hover,#date-order:focus-visible {background:#f0edff;border-color:#b5aafa}
 #date-order svg {width:16px;height:16px;color:var(--accent)}
 #date-order[aria-pressed=true] svg {transform:rotate(180deg)}
-.detail-grid .info b {display:none}
+.detail-grid .info b:not(.creator) {display:none}
 @media(max-width:730px){
  .series-heading h2 {font-size:15px}
  .series-heading .badge {display:none}

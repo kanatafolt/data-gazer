@@ -62,6 +62,18 @@ class GuidesTest(unittest.TestCase):
         guides.initialize(db)
         db.query("UPDATE guide_games SET targets=? WHERE game='nte'", json.dumps(["@test","source"]))
         api.return_value = {"items": [CHANNEL]}
-        mapping = guides.resolve(db, db.query("SELECT * FROM guide_games"))
+        mapping, failures = guides.resolve(db, db.query("SELECT * FROM guide_games"))
+        self.assertEqual(failures, 0)
         self.assertEqual(mapping["source"], ["nte"])
         self.assertEqual(db.query("SELECT targets FROM guide_games WHERE game='nte'")[0]["targets"], '["source"]')
+
+    @patch("gazer.youtube.api", side_effect=TimeoutError)
+    @patch("builtins.print")
+    def test_lookup_failure_keeps_other_creators(self, log, api):
+        db = DB()
+        guides.initialize(db)
+        db.query("UPDATE guide_games SET targets=? WHERE game='nte'", json.dumps(["@test","source"]))
+        mapping, failures = guides.resolve(db, db.query("SELECT * FROM guide_games"))
+        self.assertEqual(failures, 1)
+        self.assertEqual(mapping["source"], ["nte"])
+        self.assertEqual(len(mapping[guides.MAGURO]), 4)

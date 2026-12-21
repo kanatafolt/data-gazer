@@ -70,6 +70,18 @@ async function save(request, db) {
   return reply(JSON.stringify(saved))
 }
 
+// A private browser cache may reuse the body only after checking D1.
+// Include the format and response schema in the validator as well as the catalog.
+function listHeaders(kind, revision) {
+  return {
+    ...headers,
+    'Cache-Control': 'private, no-cache, must-revalidate',
+    'ETag': `W/"v1-${kind}-${revision}"`,
+    'X-Catalog-Revision': revision,
+    'Access-Control-Expose-Headers': 'X-Catalog-Revision'
+  }
+}
+
 async function serve(request, db) {
   const path = new URL(request.url).pathname
   if (request.method === 'OPTIONS') return reply(null,204)
@@ -87,6 +99,11 @@ async function serve(request, db) {
   }
   const kind = /^\/(feed|short|live)\.json$/.exec(path)?.[1]
   if (!kind) return reply(null,404)
+  const validator = request.headers.get('If-None-Match')
+  if (validator) {
+    const current = listHeaders(kind, await db.prepare(version).first('revision'))
+    if (validator === current.ETag) return new Response(null, {status:304, headers:current})
+  }
   const [channels, blocks] = await db.batch([
     db.prepare('SELECT game,meta,catalog,revision FROM channels WHERE '+active+' ORDER BY position,game'),
     db.prepare('SELECT game,payload FROM blocks JOIN channels USING(game) WHERE kind=? AND '+active+' ORDER BY game,part').bind(kind)
@@ -101,7 +118,9 @@ async function serve(request, db) {
     return feed ? meta.slice(0,-1)+',"catalogSha":"'+sha+'","tables":'+catalog+',"videos":'+videos+'}'
                 : JSON.stringify(JSON.parse(meta).handle)+':'+videos
   })
-  return reply(feed ? '['+items.join(',')+']' : '{'+items.join(',')+'}')
+  return new Response(feed ? '['+items.join(',')+']' : '{'+items.join(',')+'}', {
+    headers:listHeaders(kind, sha)
+  })
 }
 
 export default {

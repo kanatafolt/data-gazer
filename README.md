@@ -71,7 +71,7 @@ UPDATE channels SET position=50, revision=lower(hex(randomblob(8))) WHERE game='
 
 [Deploy Data Gazer](.github/workflows/pages.yml) は main の push または手動実行でテストし、D1 を初期化して Worker と GitHub Pages を公開します。成功後に収集します。Pages の Source は GitHub Actions を選びます。必要な Actions Secrets は YOUTUBE_DATA_API_KEY、CLOUDFLARE_ACCOUNT_ID、CLOUDFLARE_API_TOKEN です。Cloudflare では D1 と Workers Scripts の編集、Account Settings の読み取りを使用します。無料プランで実行し、課金プランへの変更は行いません。
 
-Pages の配布物は静的ファイルだけです。従来の JSON の取得先は [Worker](https://data-gazer-official.kanatafolt-data-gazer.workers.dev/versions.json) 配下の /versions.json、/feed.json、/short.json、/live.json に移りました。いずれも公開情報で no-store を指定します。分類の保存と認証解除には認証が必要です。ページ表示時・1分以上経過後のタブ復帰時・更新ボタンで版を確認します。保存時は版の一致も検証します。
+Pages の配布物は静的ファイルだけです。従来の JSON の取得先は [Worker](https://data-gazer-official.kanatafolt-data-gazer.workers.dev/versions.json) 配下の /versions.json、/feed.json、/short.json、/live.json に移りました。一覧の3種類はブラウザの HTTP キャッシュを利用します。毎回 Worker が D1 の公開対象と版を確認し、ETag が一致した場合だけ 304 を返します。版確認用 JSON と認証・編集応答は no-store です。分類の保存と認証解除には認証が必要です。初期表示では feed.json を先読みし、ショートやライブを開いた場合はその一覧も並行取得します。1分以上経過後のタブ復帰時と更新ボタンでは versions.json で版を確認します。保存時は版の一致も検証します。
 
 Python 3.12 と Node.js 24 の標準ライブラリでテストします。
 

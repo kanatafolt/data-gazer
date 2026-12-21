@@ -20,7 +20,13 @@ async function loadType(type) {
   if (loading.has(type)) return;
   loading.add(type);
   try {
-    const groups = await readData(type, versions);
+    const {data:groups, revision} = await readData(type);
+    if (revision !== null && revision !== versions[type]) {
+      // An edit or a sync landed after this tab opened. Refresh the feed
+      // before adding videos belonging to a different set of channels.
+      loading.delete(type);
+      return checkUpdates(true);
+    }
     for (const c of feed) c.videos.push(...(groups[c.handle] || []));
     applyCatalog();
     loaded.add(type);
@@ -509,22 +515,48 @@ const syncButton = $('#sync');
 const note = $('#sync-note');
 let versions, lastCheck = 0, noteTimer;
 
-async function jsonFile(url, options) {
-  const response = await fetch(apiBase + '/' + url, {...options, cache:'no-store', credentials:'omit'});
-  if (!response.ok) throw Error(response.status);
-  return response.json();
-}
-
 async function readVersions() {
-  // Read the current D1 revision before fetching large responses.
-  const data = await jsonFile('versions.json?t=' + Date.now(), {cache:'no-store'});
+  const response = await fetch(apiBase + '/versions.json', {cache:'no-store', credentials:'omit'});
+  if (!response.ok) throw Error(response.status);
+  const data = await response.json();
   if (!['feed','short','live'].every(key => /^(?:[a-f0-9]{16})*$/.test(data[key]))) throw Error('Invalid versions');
   return data;
 }
 
-function readData(key, revision) {
-  return revision ? jsonFile(key + '.json?v=' + revision[key])
-                  : jsonFile(key + '.json', {cache:'no-store'});
+async function readData(key, expected) {
+  // Stable URLs let the browser send If-None-Match, including after reload.
+  // Default credentials mode matches the anonymous cross-origin preload.
+  const response = await fetch(apiBase + '/' + key + '.json');
+  if (!response.ok) throw Error(response.status);
+  const revision = response.headers.get('X-Catalog-Revision');
+  if (expected && revision !== null && revision !== expected[key]) throw Error('Publication in progress');
+  return {data:await response.json(), revision};
+}
+
+async function initialFeed() {
+  const type = new URLSearchParams(location.hash.split('?')[1]).get('type');
+  const extra = type === 'short' || type === 'live';
+  // All formats share one D1 revision. Fetch the selected format alongside
+  // the feed and apply the catalog just once, even on a direct Shorts link.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const [main, groups] = await Promise.all([
+      readData('feed').catch(error => {
+        if (attempt) throw error;
+        return null;
+      }),
+      extra ? readData(type).catch(() => null) : null
+    ]);
+    if (!main) continue;
+    const id = main.data[0]?.catalogSha || '';
+    if (groups && groups.revision !== null && groups.revision !== id) continue;
+    versions = {feed:id, short:id, live:id, catalog:id};
+    if (groups) {
+      for (const c of main.data) c.videos.push(...(groups.data[c.handle] || []));
+      loaded.add(type);
+    }
+    return main.data;
+  }
+  throw Error('Publication in progress');
 }
 
 function installFeed(data) {
@@ -577,10 +609,11 @@ async function checkUpdates(manual = false) {
       if (manual) announce('最新版です');
       return;
     }
-    const [data, ...groups] = await Promise.all([
+    const [main, ...groups] = await Promise.all([
       changed('feed') ? readData('feed', next) : null,
       ...extra.map(k => readData(k, next))
     ]);
+    const data = main?.data;
     if (data && (data[0]?.catalogSha || '') !== next.catalog) throw Error('Publication in progress');
     if ($('#editor').open || (feed[0]?.catalogSha || '') !== sha || loading.size ||
         ['short','live'].some(k => loaded.has(k) !== types.includes(k))) return;
@@ -588,7 +621,7 @@ async function checkUpdates(manual = false) {
     const updated = data || feed.map(c => ({...c, videos:c.videos.filter(v => !types.includes(v.type))}));
     for (const c of updated) {
       for (const k of types) {
-        const items = changed(k) ? groups[extra.indexOf(k)][c.handle]
+        const items = changed(k) ? groups[extra.indexOf(k)].data[c.handle]
                                  : old.get(c.handle)?.videos.filter(v => v.type === k);
         c.videos.push(...(items || []));
       }
@@ -607,16 +640,7 @@ async function checkUpdates(manual = false) {
 
 async function init() {
   syncButton.disabled = true;
-  try {
-    versions = await readVersions();
-    const data = await readData('feed', versions);
-    if ((data[0]?.catalogSha || '') !== versions.catalog) throw Error('Publication in progress');
-    installFeed(data);
-  } catch (error) {
-    console.warn(error);
-    versions = null;
-    installFeed(await readData('feed', null));
-  }
+  installFeed(await initialFeed());
   lastCheck = Date.now();
   syncButton.disabled = false;
   syncButton.onclick = () => checkUpdates(true);

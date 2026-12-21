@@ -287,6 +287,10 @@ function listNames(channel, byCharacter, present) {
   return rows ? rows.map(([, name]) => name).filter(name => present.has(name)) : [...present];
 }
 
+function videoLists(video, byCharacter) {
+  return byCharacter ? characterNames(video) : [video.series || 'その他'];
+}
+
 function fillTabs(tabs, channel, mode, names, name) {
   tabs.setAttribute('aria-label', channel.name + '・' + (mode === '#characters' ? 'キャラ' : 'シリーズ') + '選択');
   const strip = document.createElement('div');
@@ -336,8 +340,7 @@ function showDetailTabs() {
   const {channel, name, mode} = detail;
   const byCharacter = mode === '#characters';
   const videos = channel.videos.filter(v => v.type === activeType && (!byCharacter || inCharacterView(v)));
-  const names = listNames(channel, byCharacter, new Set(videos.flatMap(v =>
-    byCharacter ? characterNames(v) : [v.series || 'その他'])));
+  const names = listNames(channel, byCharacter, new Set(videos.flatMap(v => videoLists(v, byCharacter))));
   const label = byCharacter ? 'キャラ' : 'シリーズ';
   $('.back').href = listURL(mode, channel, activeType);
   $('.back').textContent = '‹ ' + label + '一覧に戻る';
@@ -423,19 +426,21 @@ function updateRecent() {
   }
 }
 
-function collection({c, items}, mode) {
-  const byCharacter = mode === '#characters';
-  const group = document.createElement('div');
-  group.className = 'collection';
-  group.append(gameTitle(c));
+function groupLists({c, items}, byCharacter) {
   const categories = new Map();
   for (const item of items) {
-    for (const name of byCharacter ? characterNames(item.video) : [item.video.series || 'その他']) {
+    for (const name of videoLists(item.video, byCharacter)) {
       if (!categories.has(name)) categories.set(name, []);
       categories.get(name).push(item);
     }
   }
-  const names = listNames(c, byCharacter, new Set(categories.keys()));
+  return {c, categories, names:listNames(c, byCharacter, new Set(categories.keys()))};
+}
+
+function collection({c, categories, names}, mode) {
+  const group = document.createElement('div');
+  group.className = 'collection';
+  group.append(gameTitle(c));
   const tabs = document.createElement('nav');
   tabs.className = 'mini-tabs';
   fillTabs(tabs, c, mode, names);
@@ -465,7 +470,7 @@ function render() {
   mark('#views', Number(listView));
   $('#views').hidden = grouped;
   $('#edit').hidden = !(series || byCharacter) || !loaded.has(activeType) || !feed[0]?.rules;
-  $('#edit').onclick = () => openEditor(game || feed[0], byCharacter, detail?.name);
+  $('#edit').onclick = null;
   results.className = detail ? 'detail-grid' : series || byCharacter ? 'series' : grouped ? 'shelves' : listView ? 'list' : '';
   observer.disconnect();
   upcoming.disconnect();
@@ -485,6 +490,11 @@ function render() {
     return {c, items};
   }).filter(group => group.items.length);
   const matches = groups.flatMap(group => group.items);
+  const lists = !detail && (series || byCharacter) ? groups.map(g => groupLists(g, byCharacter)) : [];
+  // Use exactly the same game and list as the first visible shelf, including search results.
+  const editGame = game || lists[0]?.c || feed[0];
+  const editName = detail?.name ?? lists[0]?.names[0];
+  $('#edit').onclick = () => openEditor(editGame, byCharacter, editName);
   if (detail) {
     grid(order.ariaPressed === 'true' ? [...matches].reverse() : matches);
     if (panel.dataset.route !== location.hash) {
@@ -498,7 +508,7 @@ function render() {
       if (top < 0) window.scrollBy({top:top - 16, behavior:'instant'});
     }
   } else if (series || byCharacter) {
-    results.replaceChildren(...groups.map(group => collection(group, mode)));
+    results.replaceChildren(...lists.map(group => collection(group, mode)));
     results.querySelectorAll('.mini-tabs').forEach(sizeTabs);
   } else if (grouped) {
     results.replaceChildren(...groups.map(({c, items}) => shelf(c, items)));

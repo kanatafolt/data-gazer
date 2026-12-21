@@ -3,9 +3,7 @@
 function compileRules(defaults, table, characters) {
   const changes = table.conditions || {};
   const ids = new Set([...Object.keys(defaults), ...Object.keys(changes)]);
-  if (!characters) {
-    for (const [id, name] of table.lists) if (name === null) ids.delete(id);
-  }
+  for (const [id, name] of table.lists) if (name === null) ids.delete(id);
   const rules = Array.from(ids, id => {
     const base = defaults[id];
     const edit = changes[id] || base;
@@ -97,7 +95,7 @@ function openEditor(initial, characters, initialName) {
     if (!dirty() || confirm('未保存の変更をすべて破棄して閉じますか？')) editor.close();
   };
   $('#editor-title').textContent = (characters ? 'キャラ別' : 'シリーズ別') + 'の編集 ・ ' + kinds[activeType];
-  $('#guide').textContent = characters
+  const guide = characters
     ? 'チェックで複数のキャラに登録できます。名前と削除は全種別に反映されます。'
     : 'チェックで選択中のシリーズへ移動し、外すと「その他」に戻ります。';
   $('#rules-pane').hidden = $('#create').hidden = true;
@@ -108,7 +106,11 @@ function openEditor(initial, characters, initialName) {
   game.replaceChildren(...feed.map(c => new Option(c.name, c.handle)));
   game.value = initial.handle;
 
-  function selectGame(id = null) {
+  // The unclassified character shelf has no writable character ID.
+  const initialId = characters && initialName === '未分類' ? ''
+    : initial.tables[key].lists.find(([,name]) => name === initialName)?.[0];
+
+  function selectGame(id = game.value === initial.handle ? initialId : null) {
     table = draft[game.value][key];
     const channel = feed.find(c => c.handle === game.value);
     definitions = channel.rules?.[key] || {};
@@ -128,13 +130,24 @@ function openEditor(initial, characters, initialName) {
     recount();
     validate();
     list.replaceChildren(...visible.map(([k,name]) => new Option(name + '（' + (counts.get(k) || 0) + ' 本）', k)));
-    const selected = visible.findIndex(([k]) => k === id);
-    list.selectedIndex = selected < 0 ? 0 : selected;
+    if (characters && id === '') {
+      const placeholder = new Option('未分類（振り分け先を選択）', '');
+      placeholder.disabled = true;
+      list.prepend(placeholder);
+      list.value = '';
+    } else {
+      // Counts follow newest-first video order. Series follow the manual display order.
+      const first = characters ? counts.keys().next().value : visible.find(([k]) => counts.has(k))?.[0];
+      list.value = visible.some(([k]) => k === id) ? id : first ?? visible[0]?.[0] ?? '';
+    }
     if (inRules()) drawRules(keepPosition);
     else drawVideos(keepPosition);
   }
 
   function drawVideos(keepPosition = false) {
+    $('#guide').textContent = characters && !list.value
+      ? (visible.length ? '振り分け先のキャラを選択してください。' : '「分類の編集」でキャラを追加してください。')
+      : guide;
     const scroll = keepPosition ? entries.scrollTop : 0;
     const query = normalize(find.value);
     const names = new Map(visible);
@@ -143,7 +156,7 @@ function openEditor(initial, characters, initialName) {
     for (const v of videos) {
       if (query && !normalize(v.title + ' ' + v.id).includes(query)) continue;
       const ids = effective(v);
-      const member = ids.includes(list.value);
+      const member = list.value ? ids.includes(list.value) : characters && !ids.length;
       const manual = Object.hasOwn(table.overrides, v.id);
       if (scope.value === 'in' && !member || scope.value === 'manual' && !manual ||
           scope.value === 'none' && (characters ? ids.length : ids[0] !== 'その他')) continue;
@@ -227,11 +240,11 @@ function openEditor(initial, characters, initialName) {
   const inRules = () => !$('#rules-pane').hidden;
   let definitions, match, counts, lastField;
   function effective(video) {
-    return assignments(table, video, characters, match?.(video));
+    return assignments(table, video, characters, match(video));
   }
 
   function recount() {
-    match = definitions && (!characters || table.conditions) ? compileRules(definitions, table, characters) : null;
+    match = compileRules(definitions, table, characters);
     counts = new Map();
     for (const v of videos) {
       for (const k of effective(v)) counts.set(k, (counts.get(k) || 0) + 1);
@@ -263,10 +276,14 @@ function openEditor(initial, characters, initialName) {
     $('#rules-pane').hidden = $('#create').hidden = !rules;
     $('#video-pane').hidden = rules;
     refresh(list.value, true);
+    if (rules && list.value) {
+      const current = [...panel.children].find(row => row.dataset.key === list.value);
+      current?.scrollIntoView({block:'nearest'});
+    }
   }
   $('#assign-tab').onclick = () => switchPane(false);
   $('#rules-tab').onclick = () => switchPane(true);
-  $('#rules-guide').textContent = '名前と条件を直接編集できます。条件はカンマ区切りで、どれかに一致すると登録します。空欄は手動のみ。' +
+  $('#rules-guide').textContent = '新規追加時は名前が最初の条件になります。カンマ区切りのどれかに一致すると登録します。空欄は手動のみ。' +
     (characters ? '全種別に適用し、件数は選択中の種別のみです。' : '左の取っ手で表示順を変更できます。判定順は変わりません。');
 
   function bindMove(grip, row, index) {
@@ -277,7 +294,7 @@ function openEditor(initial, characters, initialName) {
       const item = visible[index];
       table.lists.splice(table.lists.indexOf(item), 1);
       table.lists.splice(dest, 0, item);
-      refresh(null, true);
+      refresh(detail && game.value === initial.handle ? list.value : null, true);
       panel.children[target].querySelector('.grip').focus({preventScroll:true});
     }
     grip.onkeydown = e => {
@@ -316,6 +333,10 @@ function openEditor(initial, characters, initialName) {
         if (event.type === 'pointerup') move(target);
       };
     };
+  }
+
+  function parseTerms(value) {
+    return [...new Set(value.split(/[,，、]/).map(s => s.trim()).filter(Boolean))];
   }
 
   function drawRules(keepPosition) {
@@ -380,8 +401,7 @@ function openEditor(initial, characters, initialName) {
       title.onblur = terms.onblur = () => { lastField = null; };
       function changeTerms() {
         edit(terms);
-        const values = terms.value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
-        const rule = {terms:[...new Set(values)]};
+        const rule = {terms:parseTerms(terms.value)};
         if (base.pattern) rule.builtin = builtin.checked;
         table.conditions ??= {};
         table.conditions[id] = rule;
@@ -415,18 +435,16 @@ function openEditor(initial, characters, initialName) {
     const row = panel.lastElementChild;
     const name = row.querySelector('.rule-name');
     const terms = row.querySelector('.rule-terms');
-    if (characters) {
-      const onName = name.oninput;
-      name.oninput = () => {
-        onName();
-        if (!terms.dataset.custom) {
-          terms.value = name.value;
-          table.conditions[id].terms = name.value.trim() ? [name.value.trim()] : [];
-          recount();
-        }
-      };
-      terms.addEventListener('input', () => { terms.dataset.custom = 'true'; });
-    }
+    const onName = name.oninput;
+    name.oninput = () => {
+      onName();
+      if (!terms.dataset.custom) {
+        terms.value = name.value;
+        table.conditions[id].terms = parseTerms(name.value);
+        recount();
+      }
+    };
+    terms.addEventListener('input', () => { terms.dataset.custom = 'true'; });
     name.placeholder = characters ? '新しいキャラ名' : '新しいシリーズ名';
     name.focus();
     row.scrollIntoView({block:'nearest'});
@@ -508,7 +526,7 @@ function openEditor(initial, characters, initialName) {
     statusLine.textContent = message;
   };
   editor.showModal();
-  selectGame(characters ? initial.tables[key].lists.find(([,name]) => name === initialName)?.[0] : null);
+  selectGame();
 }
 
 async function saveCatalog(data, sha, token, remember) {

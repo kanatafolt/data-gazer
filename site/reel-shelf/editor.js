@@ -396,7 +396,9 @@ function openEditor(initial, characters, initialName) {
       updatePreview(row);
       panel.append(row);
       if (id === 'その他') {
-        fields.append('どの条件にも一致しない動画');
+        const hint = document.createElement('span');
+        hint.textContent = 'どの条件にも一致しない動画';
+        fields.append(hint);
         return;
       }
       const base = definitions[id] || {terms:[]};

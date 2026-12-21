@@ -127,9 +127,9 @@ function openEditor(initial, characters, initialName) {
 
   function refresh(id = list.value, keepPosition = false) {
     visible = table.lists.filter(([,name]) => name !== null);
-    recount();
+    recount(false);
     validate();
-    list.replaceChildren(...visible.map(([k,name]) => new Option(name + '（' + (counts.get(k) || 0) + ' 本）', k)));
+    list.replaceChildren(...visible.map(([k,name]) => new Option(name + '（' + (summaries.get(k)?.count || 0) + ' 本）', k)));
     if (characters && id === '') {
       const placeholder = new Option('未分類（振り分け先を選択）', '');
       placeholder.disabled = true;
@@ -137,7 +137,7 @@ function openEditor(initial, characters, initialName) {
       list.value = '';
     } else {
       // Counts follow newest-first video order. Series follow the manual display order.
-      const first = characters ? counts.keys().next().value : visible.find(([k]) => counts.has(k))?.[0];
+      const first = characters ? summaries.keys().next().value : visible.find(([k]) => summaries.has(k))?.[0];
       list.value = visible.some(([k]) => k === id) ? id : first ?? visible[0]?.[0] ?? '';
     }
     if (inRules()) drawRules(keepPosition);
@@ -238,18 +238,41 @@ function openEditor(initial, characters, initialName) {
 
   const panel = $('#rules-list');
   const inRules = () => !$('#rules-pane').hidden;
-  let definitions, match, counts, lastField;
+  let definitions, match, summaries, lastField;
   function effective(video) {
     return assignments(table, video, characters, match(video));
   }
 
-  function recount() {
+  function recount(updateRows = true) {
     match = compileRules(definitions, table, characters);
-    counts = new Map();
+    summaries = new Map();
+    // Videos are newest first, including when the detail page is sorted oldest first.
     for (const v of videos) {
-      for (const k of effective(v)) counts.set(k, (counts.get(k) || 0) + 1);
+      for (const id of effective(v)) {
+        if (!summaries.has(id)) summaries.set(id, {count:0, latest:v});
+        summaries.get(id).count++;
+      }
     }
-    for (const row of panel.children) row.querySelector('small').textContent = (counts.get(row.dataset.key) || 0) + ' 本';
+    if (updateRows) for (const row of panel.children) updatePreview(row);
+  }
+
+  function updatePreview(row) {
+    const summary = summaries.get(row.dataset.key);
+    row.querySelector('small').textContent = (summary?.count || 0) + ' 本';
+    const preview = row.querySelector('.rule-preview');
+    const url = summary?.latest.thumbnail_url || '';
+    if (preview.dataset.url === url) return;
+    preview.dataset.url = url;
+    preview.replaceChildren();
+    if (!url) return;
+    const image = new Image();
+    image.alt = summary.latest.title;
+    image.draggable = false;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.onerror = () => image.remove();
+    preview.append(image);
+    image.src = url;
   }
 
   function validate() {
@@ -363,10 +386,14 @@ function openEditor(initial, characters, initialName) {
       title.maxLength = 80;
       title.value = name;
       title.disabled = id === 'その他';
-      const count = document.createElement('small');
-      count.textContent = (counts.get(id) || 0) + ' 本';
-      fields.append(title, count);
-      row.append(fields);
+      const summary = document.createElement('div');
+      summary.className = 'rule-summary';
+      const preview = document.createElement('div');
+      preview.className = 'rule-preview';
+      summary.append(preview, document.createElement('small'));
+      fields.append(title);
+      row.append(summary, fields);
+      updatePreview(row);
       panel.append(row);
       if (id === 'その他') {
         fields.append('どの条件にも一致しない動画');

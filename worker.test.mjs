@@ -139,9 +139,16 @@ test('guide lists share authentication but isolate edits, formats and revisions'
   assert.equal((await put(data)).status,200)
   assert.equal((await put(data)).status,409)
   assert.deepEqual(await get('live'),{one:[],two:[{id:'v'}]})
-  const t = {characters:{lists:[],overrides:{}}}
+  const t = {characters:{lists:[['hero','主人公']],overrides:{v:['hero']}},
+    categories:{lists:[['event','イベント'],['その他','その他']],overrides:{v:['event']},
+      conditions:{event:{terms:['祭']}}}}
+  const invalid = structuredClone(t)
+  invalid.categories.overrides.v.push('その他')
+  assert.equal((await put({one:t,two:invalid},key,(await get('versions')).catalog,'catalog')).status,422)
   const saved = await put({one:t,two:t},key,(await get('versions')).catalog,'catalog')
   assert.equal((await saved.json()).sha,(await get('versions')).catalog)
+  assert.deepEqual((await get('feed'))[0].tables,t)
+  assert.deepEqual((await get('feed'))[1].channels.map(c=>c.id),data.two)
   db.exec('UPDATE guide_sources SET full_check=0')
   assert.deepEqual(await get('live'),{one:[],two:[]})
   await worker.scheduled({},env)

@@ -85,7 +85,8 @@ function openEditor(initial, characters, initialName) {
   $('#edit-switch').hidden = $('#edit-game').disabled = false;
   const game = $('#edit-game'), list = $('#edit-list');
   const entries = $('#entries'), find = $('#find'), scope = $('#scope');
-  const key = characters ? 'characters' : activeType;
+  const key = tableKey(currentMode());
+  const label = collectionLabel(currentMode());
   const original = Object.fromEntries(feed.map(c => [c.handle, c.tables]));
   const draft = structuredClone(original);
   const history = [];
@@ -98,10 +99,10 @@ function openEditor(initial, characters, initialName) {
   $('#dismiss').onclick = () => {
     if (!dirty() || confirm('未保存の変更をすべて破棄して閉じますか？')) editor.close();
   };
-  $('#editor-title').textContent = (characters ? 'キャラ別' : 'シリーズ別') + 'の編集 ・ ' + kinds[activeType];
+  $('#editor-title').textContent = label + '別の編集 ・ ' + kinds[activeType];
   const guide = characters
     ? 'チェックで複数のキャラに登録できます。名前と削除は全種別に反映されます。'
-    : 'チェックで選択中のシリーズへ移動し、外すと「その他」に戻ります。';
+    : 'チェックで選択中の' + label + 'へ移動し、外すと「その他」に戻ります。';
   $('#rules-pane').hidden = $('#create').hidden = true;
   $('#video-pane').hidden = false;
   $('#assign-tab').setAttribute('aria-pressed', true);
@@ -311,7 +312,8 @@ function openEditor(initial, characters, initialName) {
   $('#assign-tab').onclick = () => switchPane(false);
   $('#rules-tab').onclick = () => switchPane(true);
   $('#rules-guide').textContent = '新規追加時は名前が最初の条件になります。カンマ区切りのどれかに一致すると登録します。空欄は手動のみ。' +
-    (characters ? '全種別に適用し、件数は選択中の種別のみです。' : '左の取っ手で表示順を変更できます。判定順は変わりません。');
+    (characters || guides ? '全種別に適用し、件数は選択中の種別のみです。' : '') +
+    (characters ? '' : '左の取っ手で表示順を変更できます。判定順は変わりません。');
 
   function bindMove(grip, row, index) {
     function move(target) {
@@ -419,7 +421,7 @@ function openEditor(initial, characters, initialName) {
         builtin.checked = config.builtin !== false;
         const label = document.createElement('label');
         label.title = base.pattern;
-        label.append(builtin, '標準条件も使用（' + id + 'の表記ゆれ）');
+        label.append(builtin, '標準条件も使用（' + (base.hint || id + 'の表記ゆれ') + '）');
         fields.append(label);
       }
       function edit(field) {
@@ -478,7 +480,7 @@ function openEditor(initial, characters, initialName) {
       }
     };
     terms.addEventListener('input', () => { terms.dataset.custom = 'true'; });
-    name.placeholder = characters ? '新しいキャラ名' : '新しいシリーズ名';
+    name.placeholder = '新しい' + label + '名';
     name.focus();
     row.scrollIntoView({block:'nearest'});
   };

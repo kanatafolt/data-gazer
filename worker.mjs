@@ -45,15 +45,20 @@ async function saveGuides(db, sha, data, channels) {
         return reply(null,422)
       changes[game] = entry
     } else {
-      const t = entry?.characters
-      if (!Array.isArray(t?.lists) || !t.overrides) return reply(null,422)
-      const ids = new Map(t.lists)
-      if (ids.size !== t.lists.length || Object.values(t.overrides).some(keys=>
-          !Array.isArray(keys) || keys.some(k=>!ids.has(k)))) return reply(null,422)
-      for (const rule of Object.values(t.conditions || {}))
-        if (!Array.isArray(rule.terms) || rule.terms.some(s=>typeof s !== 'string' || !s.trim()))
-          return reply(null,422)
-      changes[game] = {characters:t}
+      changes[game] = {}
+      for (const kind of ['characters','categories']) {
+        const t = entry?.[kind]
+        if (!Array.isArray(t?.lists) || !t.overrides) return reply(null,422)
+        const ids = new Map(t.lists)
+        if (kind === 'categories' && ids.get('その他') !== 'その他') return reply(null,422)
+        if (ids.size !== t.lists.length || Object.values(t.overrides).some(keys=>
+            !Array.isArray(keys) || (kind === 'categories' && keys.length !== 1) ||
+            keys.some(k=>!ids.has(k)))) return reply(null,422)
+        for (const rule of Object.values(t.conditions || {}))
+          if (!Array.isArray(rule.terms) || rule.terms.some(s=>typeof s !== 'string' || !s.trim()))
+            return reply(null,422)
+        changes[game][kind] = t
+      }
     }
   }
   const column = channels ? 'targets' : 'catalog'

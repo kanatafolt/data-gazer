@@ -8,6 +8,7 @@ from shared.games import GAMES
 
 from . import youtube
 from .catalog import defaults
+from .categories import category_rules
 from .characters import characters, normalize
 from .cloud import encode
 
@@ -63,16 +64,30 @@ def matches(game, title):
 
 
 def initialize(db):
+    saved = {r["game"]: r for r in db.query("SELECT game,catalog,revision FROM guide_games")}
     for pos, (game, name) in enumerate(GAMES.items()):
-        rules = defaults(game, "characters")
-        table = {"lists": [[key, key] for key in rules], "overrides": {}}
+        rules = {"characters": defaults(game, "characters"), "categories": category_rules(game)}
+        previous = saved.get(game)
+        catalog = json.loads(previous["catalog"]) if previous else {}
+        # Extend existing lists without undoing edits, manual assignments or deleted rows.
+        for kind, definitions in rules.items():
+            if kind == "characters" and kind in catalog:
+                continue
+            table = catalog.setdefault(kind, {"lists": [], "overrides": {}})
+            known = dict(table["lists"])
+            for key in definitions:
+                if key not in known and key not in known.values():
+                    table["lists"].append([key, key])
+            if kind == "categories" and "その他" not in known:
+                table["lists"].append(["その他", "その他"])
         db.query(
             """INSERT INTO guide_games VALUES(?,?,?,?,?,?,lower(hex(randomblob(8))))
             ON CONFLICT(game) DO UPDATE SET name=excluded.name,position=excluded.position,
-            rules=excluded.rules,revision=excluded.revision
-            WHERE name<>excluded.name OR position<>excluded.position OR rules<>excluded.rules""",
-            game, pos, name, encode(SEEDS.get(game, [])), encode({"characters": rules}),
-            encode({"characters": table}),
+            rules=excluded.rules,catalog=excluded.catalog,revision=excluded.revision
+            WHERE revision=? AND (name<>excluded.name OR position<>excluded.position
+              OR rules<>excluded.rules OR catalog<>excluded.catalog)""",
+            game, pos, name, encode(SEEDS.get(game, [])), encode(rules), encode(catalog),
+            previous["revision"] if previous else "",
         )
 
     pairs = [[game, cid] for game, ids in IMPORTS.items() for cid in ids]

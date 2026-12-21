@@ -26,7 +26,7 @@ jobs:
           node-version: '24'
       - run: |
           python -m unittest
-          node --test worker.test.mjs
+          node --test *.test.mjs
           node --check site/reel-shelf/app.js
           node --check site/reel-shelf/editor.js
       - run: python -m gazer.deploy

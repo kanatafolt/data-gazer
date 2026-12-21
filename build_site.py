@@ -29,6 +29,7 @@ def render(index, html, endpoint, folder):
     if folder == "guides":
         html = (html.replace("最新動画", "攻略動画").replace("シリーズ", "チャンネル")
                 .replace("#series", "#channels").replace("分類と手動指定", "攻略用の変更"))
+        html = html.replace("<!-- guide-categories -->", '<button aria-pressed="false">カテゴリ別</button>')
         endpoint += "/guides"
     html = html.replace("WORKER_URL", endpoint)
     for asset in ("../app.js", "../editor.js", "../style.css", "../../menu.css", "../../menu.js"):

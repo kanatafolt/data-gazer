@@ -150,5 +150,6 @@ class SyncTests(unittest.TestCase):
                 self.assertNotIn("WORKER_URL", page)
                 self.assertIn(f'href="../{folder}/" aria-current="page"', page)
                 self.assertNotIn('class="source"', page)
+                self.assertEqual('カテゴリ別' in page, folder == "guides")
                 self.assertEqual(page.count('aria-current="page"'), 1)
                 self.assertIn('src="../editor.js?v=', page)

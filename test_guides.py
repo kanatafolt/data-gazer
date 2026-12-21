@@ -27,6 +27,24 @@ class GuidesTest(unittest.TestCase):
         self.assertEqual(before, db.query(sql, "endfield"))
         self.assertEqual(len(db.query("SELECT * FROM guide_imports")), 7)
 
+    def test_category_upgrade_keeps_saved_lists(self):
+        db = DB()
+        guides.initialize(db)
+        chars = {"lists": [["custom", "独自"]], "overrides": {"v": ["custom"]}}
+        db.query("UPDATE guide_games SET catalog=? WHERE game='genshin'", json.dumps({"characters": chars}))
+        guides.initialize(db)
+        sql = "SELECT catalog FROM guide_games WHERE game='genshin'"
+        catalog = json.loads(db.query(sql)[0]["catalog"])
+        self.assertEqual(catalog["characters"]["overrides"], chars["overrides"])
+        table = catalog["categories"]
+        self.assertIn(["深境螺旋", "深境螺旋"], table["lists"])
+        table["lists"][0][1] = None
+        table["lists"].reverse()
+        table["overrides"]["v"] = ["深境螺旋"]
+        db.query("UPDATE guide_games SET catalog=? WHERE game='genshin'", json.dumps(catalog))
+        guides.initialize(db)
+        self.assertEqual(json.loads(db.query(sql)[0]["catalog"]), catalog)
+
     def test_titles(self):
         for game, title in [
             ("genshin", "【原神/スタレ】"),

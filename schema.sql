@@ -84,3 +84,16 @@ CREATE VIEW IF NOT EXISTS guide_videos AS
          j.value->>'thumbnail_url' AS thumbnail_url,j.value AS metadata
   FROM guide_blocks JOIN guide_sources USING(cid),json_each(payload) j
   WHERE full_check>unixepoch()-20*86400;
+
+-- Record each imported pair atomically with its append. Later UI removals must stick.
+CREATE TABLE IF NOT EXISTS guide_imports (
+  game TEXT REFERENCES guide_games(game) ON DELETE CASCADE,
+  cid TEXT NOT NULL,
+  PRIMARY KEY(game,cid)
+);
+CREATE TRIGGER IF NOT EXISTS append_guide_import AFTER INSERT ON guide_imports
+BEGIN
+  UPDATE guide_games SET targets=json_insert(targets,'$[#]',NEW.cid),
+    revision=lower(hex(randomblob(8)))
+  WHERE game=NEW.game AND NEW.cid NOT IN (SELECT value FROM json_each(targets));
+END;

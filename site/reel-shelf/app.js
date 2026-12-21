@@ -96,7 +96,6 @@ function card({channel, video}) {
   const credit = tile.querySelector('b');
   if (guides) {
     credit.className = 'creator';
-    if (currentMode() === '#latest') credit.append(channel.name + ' ・ ');
     credit.append(channelLink({name:video.series, channelId:video.cid}));
   } else credit.append(channelLink(channel));
   watch.textContent = video.title;
@@ -518,9 +517,7 @@ function render() {
     // Multi-game posts have one card in the combined timeline, one per game elsewhere.
     const unique = new Map();
     for (const item of matches) {
-      const existing = unique.get(item.video.id);
-      if (existing) existing.channel = {...existing.channel, name:existing.channel.name + ' / ' + item.channel.name};
-      else unique.set(item.video.id, item);
+      if (!unique.has(item.video.id)) unique.set(item.video.id, item);
     }
     matches = [...unique.values()];
   }

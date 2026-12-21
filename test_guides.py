@@ -8,6 +8,25 @@ from test_sync import CHANNEL, DB, item
 
 
 class GuidesTest(unittest.TestCase):
+    def test_import_preserves_order_and_respects_later_deletions(self):
+        db = DB()
+        with patch.object(guides, "IMPORTS", {}):
+            guides.initialize(db)
+        ids = guides.IMPORTS["endfield"]
+        existing = [ids[1], "custom"]
+        db.query("UPDATE guide_games SET targets=? WHERE game='endfield'", json.dumps(existing))
+        guides.initialize(db)
+        sql = "SELECT targets,revision FROM guide_games WHERE game=?"
+        self.assertEqual(json.loads(db.query(sql, "endfield")[0]["targets"]),
+                         existing + [ids[0]] + ids[2:])
+        self.assertEqual(json.loads(db.query(sql, "genshin")[0]["targets"]),
+                         [guides.MAGURO, guides.SOMEN])
+        db.query("UPDATE guide_games SET targets='[]' WHERE game='endfield'")
+        before = db.query(sql, "endfield")
+        guides.initialize(db)
+        self.assertEqual(before, db.query(sql, "endfield"))
+        self.assertEqual(len(db.query("SELECT * FROM guide_imports")), 7)
+
     def test_titles(self):
         for game, title in [
             ("genshin", "【原神/スタレ】"),

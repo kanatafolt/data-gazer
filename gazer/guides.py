@@ -22,6 +22,18 @@ SEEDS = {
     "nte": ["UC5EaGW4KDQ0JpEFdOeABDgA"],
     "chaos-zero-nightmare": ["UCTzl8DFmaZYcS6upLtIv7-g"],
 }
+SOMEN = "UC-z9BHSVtBEOJPkGBIfEPSA"
+IMPORTS = {
+    "genshin": [SOMEN],
+    "zenless-zone-zero": ["UC0TOVRqRVGARXitK8GNqv7A"],  # うおうおちゃんねる
+    "endfield": [
+        SOMEN,
+        "UCXdbEt4ozNLapUeuewmvDMA",  # oyuki
+        "UCsU03-l3ZqZVWkxXNYyHa6g",  # しょ同盟
+        "UCI8viFiYFS12IH2Yodxm0XA",  # ゲームのサイハテ
+        "UC9WMsQHOevJPa7tAIRAri7g",  # 草の人
+    ],
+}
 ALIASES = {
     "genshin": "原神|genshin",
     "star-rail": "スターレイル|スターレール|スタレ|star rail|hsr",
@@ -62,6 +74,13 @@ def initialize(db):
             game, pos, name, encode(SEEDS.get(game, [])), encode({"characters": rules}),
             encode({"characters": table}),
         )
+
+    pairs = [[game, cid] for game, ids in IMPORTS.items() for cid in ids]
+    db.query(
+        """INSERT OR IGNORE INTO guide_imports(game,cid)
+        SELECT value->>0,value->>1 FROM json_each(?) ORDER BY key""",
+        encode(pairs),
+    )
 
 
 def resolve(db, games):

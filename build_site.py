@@ -12,6 +12,7 @@ def build(output, endpoint):
     if not re.fullmatch(r"https://data-gazer-official\.[a-z0-9-]+\.workers\.dev", endpoint):
         raise ValueError("Unexpected API endpoint")
     shutil.copytree(ROOT / "site", output)
+    build_releases(output, endpoint)
     shelf = output / "reel-shelf"
     template = (shelf / "index.html").read_text()
     template = template.replace("<!-- site-menu -->", (ROOT / "shared/menu.html").read_text())
@@ -22,6 +23,31 @@ def build(output, endpoint):
         (shelf / folder).mkdir()
         render(shelf / folder / "index.html", template, endpoint, folder)
     (shelf / "index.html").write_text((output / "index.html").read_text().replace("./reel-shelf/official/", "./official/"))
+
+
+def build_releases(output, endpoint):
+    shelf = output / "release-shelf"
+    menu = (ROOT / "shared/menu.html").read_text()
+    menu = menu.replace('href="../"', 'href="../../reel-shelf/"').replace(
+        'src="../favicon.svg"', 'src="../../reel-shelf/favicon.svg"')
+    menu = re.sub(r'<p class="menu-note">.*?</p>',
+                  '<p class="menu-note">公式記事の見出しを自動分類しています。画像は各配信元から読み込みます。記事の公開日とゲーム内の開催日は異なります。</p>', menu)
+    template = (shelf / "index.html").read_text().replace("<!-- site-menu -->", menu)
+    template = template.replace("WORKER_URL", endpoint)
+    games = (ROOT / "shared/games.json").read_text()
+    app = shelf / "app.js"
+    app.write_text(f"const games = {games};\n" + app.read_text())
+    for folder, title in (("all", "公式記事"), ("updates", "バージョン更新"), ("calendar", "公開カレンダー")):
+        target = shelf / folder
+        target.mkdir()
+        html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)
+        html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
+        for asset in ("../app.js", "../style.css", "../../menu.css", "../../menu.js"):
+            digest = hashlib.sha256((target / asset).read_bytes()).hexdigest()[:16]
+            html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
+        (target / "index.html").write_text(html)
+    redirect = (output / "index.html").read_text().replace("./reel-shelf/official/", "./all/")
+    (shelf / "index.html").write_text(redirect.replace("Reel Shelf", "Release Shelf"))
 
 
 def render(index, html, endpoint, folder):

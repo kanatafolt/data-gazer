@@ -1,11 +1,11 @@
-"""Japanese first-party news indexes and article bodies. Only use fixed hosts."""
+"""Japanese first-party news indexes and thumbnails. Only use fixed hosts."""
 
 import json
 import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from html import escape, unescape
+from html import unescape
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
@@ -29,7 +29,7 @@ class Article:
     url: str
     title: str
     published: str
-    api: str = ""
+    thumbnail: str = ""
 
 
 def get(url):
@@ -80,14 +80,18 @@ def articles(game):
             for row in required(api(url)["data"]["list"]):
                 p = japanese(row["post"], game)
                 pid = int(p["post_id"])
+                images = row.get("cover_list") or row.get("image_list") or []
+                image = images[0]["url"] if images else ""
+                if image.startswith("https://upload-os-bbs.hoyolab.com/") and "?" not in image:
+                    image += "?x-oss-process=image/resize,w_540/quality,q_80/format,webp"
                 yield Article(f"https://www.hoyolab.com/article/{pid}", p["subject"],
-                              utc(p["created_at"]), LAB + f"getPostFull?post_id={pid}")
+                              utc(p["created_at"]), image)
     elif game == "endfield":
         # Next.js embeds the notice list in escaped JSON, including leading zeros.
         page = get(END).replace(r'\"', '"')
-        pattern = r'"cid":"(\d+)","tab":"\w+","sticky":\w+,"title":"([^"]+)","author":"[^"]*","displayTime":(\d+)'
-        for cid, title, stamp in required(re.findall(pattern, page)):
-            yield Article(END + "/" + cid, title, utc(stamp))
+        pattern = r'"cid":"(\d+)","tab":"\w+","sticky":\w+,"title":"([^"]+)","author":"[^"]*","displayTime":(\d+)(?:,"cover":"([^"]*)")?'
+        for cid, title, stamp, cover in required(re.findall(pattern, page)):
+            yield Article(END + "/" + cid, title, utc(stamp), cover)
     elif game == "nte":
         for section in ("gamenews", "gamebroad", "gameevent"):
             path = "/jp/article/news/" + section + "/"
@@ -95,7 +99,8 @@ def articles(game):
                 page = get(NTE + path + "index" + suffix + ".html")
                 rows = re.findall(r'href="(' + path + r'(\d{8})/\d+\.html)">.*?<h2 class="title">([^<]+)', page)
                 for link, date, title in required(rows):
-                    yield Article(NTE + link, unescape(title), datetime.strptime(date, "%Y%m%d").date().isoformat())
+                    yield Article(NTE + link, unescape(title), datetime.strptime(date, "%Y%m%d").date().isoformat(),
+                                  NTE + "/public/images/share.jpg")
     elif game == "azur-promilia":
         feed = ElementTree.fromstring(get(AZUR + "/feed.xml"))
         for item in required(feed.findall("{*}entry")):
@@ -107,7 +112,7 @@ def articles(game):
         for row in required(api(SILVER_API + "list?lang=ja-jp&page=1&size=20")["data"]["list"]):
             pid = int(row["id"])
             yield Article(SILVER + f"/ja-jp/newsDetail?id={pid}", row["title"],
-                          row["publish_date"], SILVER_API + f"detail?id={pid}")
+                          row["publish_date"], row.get("cover"))
     elif game == "chaos-zero-nightmare":
         for page in (1, 2):
             url = STOVE + f"v4.0/channel/11035/article/list?page={page}&size=100"
@@ -116,7 +121,7 @@ def articles(game):
                     pid = int(row["article_id"])
                     yield Article(f"https://page.onstove.com/chaoszeronightmare/jp/view/{pid}",
                                   row["title"], utc(row["create_datetime"] // 1000),
-                                  STOVE + f"v3.0/article?article_id={pid}")
+                                  row.get("media_thumbnail_url"))
     elif game == "astra-oratio":
         for category in ("news", "notice", "event"):
             base = NC + category + "_ja/article/"
@@ -124,7 +129,7 @@ def articles(game):
             for row in rows["contentList"]:
                 if row["writer"]["admin"] and re.fullmatch("[a-f0-9]+", row["id"]):
                     yield Article("https://astraeoratio.plaync.com/ja-jp/news?tab=view&articleId=" + row["id"],
-                                  row["title"], row["timestamps"]["publishedAt"], base + row["id"])
+                                  row["title"], row["timestamps"]["publishedAt"], row.get("thumbnailUrl"))
     elif game == "ananta":
         pattern = r'href="(https://www\.anantagame\.com/jp/news/\w+/(\d{8})/[\d_]+\.html)"[^>]*class="news-item">.*?class="news-title">([^<]+)'
         for url, date, title in required(re.findall(pattern, get(ANANTA), re.S)):
@@ -136,30 +141,3 @@ def articles(game):
                 yield Article(NEXON + pid, unescape(title), date)
     else:
         raise ValueError("missing source")
-
-
-def detail(game, article):
-    if game in HOYO:
-        post = japanese(api(article.api)["data"]["post"]["post"], game)
-        if str(post["post_id"]) != article.url.split("/")[-1]:
-            raise ValueError("wrong post")
-        if post["structured_content"] and post["content"] in ("", "ja-jp"):
-            parts = json.loads(post["structured_content"])
-            return "".join(escape(i["insert"]) if isinstance(i["insert"], str) else "<br>"
-                           for i in parts).replace("\n", "<br>")
-        return post["content"]
-    if game == "silver-palace":
-        return api(article.api)["data"]["content"]
-    if game == "astra-oratio":
-        return api(article.api)["article"]["content"]["content"]
-    if game == "chaos-zero-nightmare":
-        post = api(article.api)["value"]
-        if not official(post):
-            raise ValueError("unverified author")
-        return post["content"]
-    page = get(article.url)
-    if game == "endfield":
-        return page.split("NoticeDetail_content__", 1)[1].split(">", 1)[1].split("</div>", 1)[0]
-    if game == "nte":
-        return page.split('class="articleContent">', 1)[1].split('class="rel articleBottom"', 1)[0]
-    return page.split("<article", 1)[1].split(">", 1)[1].split("</article>", 1)[0]

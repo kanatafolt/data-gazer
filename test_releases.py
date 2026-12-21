@@ -1,38 +1,36 @@
 import json
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+from build_site import build
 from gazer import release_sources as src
 from gazer import release_sync as sync
-from gazer.releases import classify, extract, lines, parse, period
+from gazer.releases import classify, thumbnail
 
 
 class Sources(unittest.TestCase):
     @patch.object(src, "get")
-    def test_hoyo_full_and_language(self, get):
-        post = dict(game_id=6, post_id="21", subject="イベント跳躍", lang="ja-jp",
-                    created_at=1, content="ja-jp", structured_content=json.dumps([
-                        {"insert": "イベント期間\n"}, {"insert": {"image": "url"}},
-                        {"insert": "Ver.1.0期間中"}]))
-        get.return_value = json.dumps(dict(data=dict(list=[dict(post=post)], post=dict(post=post))))
+    def test_hoyo_index_only(self, get):
+        post = dict(game_id=6, post_id="21", subject="イベント跳躍", lang="ja-jp", created_at=1)
+        row = dict(post=post, cover_list=[dict(url="https://example.org/image")])
+        get.return_value = json.dumps(dict(data=dict(list=[row])))
         article, = src.articles("star-rail")
-        self.assertEqual(lines(src.detail("star-rail", article)), ["イベント期間", "Ver.1.0期間中"])
-        self.assertIn("getPostFull?post_id=21", get.call_args.args[0])
+        self.assertEqual(article.thumbnail, "https://example.org/image")
+        self.assertEqual(get.call_count, 1)
         post["lang"] = "en-us"
-        get.return_value = json.dumps(dict(data=dict(list=[dict(post=post)])))
+        get.return_value = json.dumps(dict(data=dict(list=[row])))
         with self.assertRaises(ValueError):
             list(src.articles("star-rail"))
 
     @patch.object(src, "get")
     def test_endfield(self, get):
-        get.return_value = r'{\"cid\":\"0012\",\"tab\":\"notices\",\"sticky\":true,\"title\":\"「空」 バージョンアップデートについて\",\"author\":\"\",\"displayTime\":50}'
+        get.return_value = r'{\"cid\":\"0012\",\"tab\":\"notices\",\"sticky\":true,\"title\":\"「空」 バージョンアップデートについて\",\"author\":\"\",\"displayTime\":50,\"cover\":\"https://example.org/12.jpg\"}'
         article, = src.articles("endfield")
         self.assertTrue(article.url.endswith("/0012"))
-        get.return_value = '<div class="NoticeDetail_content__abc"><p>1. 特別スカウト「星」</p><p>· 開催期間：開始後～終了前</p></div>'
-        result = parse("endfield", article, "patch")
-        self.assertEqual(result["version"], "空")
-        self.assertEqual(result["contents"][0]["category"], "ガチャ")
+        self.assertEqual(article.thumbnail, "https://example.org/12.jpg")
 
     @patch.object(src, "get")
     def test_atom_origin(self, get):
@@ -48,43 +46,24 @@ class Sources(unittest.TestCase):
         self.assertFalse(src.official(post))
         post["user_info"]["grade_code"] = "official"
         self.assertTrue(src.official(post))
+        self.assertEqual(thumbnail("//example.org/a"), "https://example.org/a")
+        self.assertEqual(thumbnail("javascript:alert(1)"), "")
 
-
-class Extraction(unittest.TestCase):
-    def test_windows(self):
-        self.assertEqual(period("Ver.1.1アップデート後 ～ 2027/1/2 04:59（JST）")["end"],
-                         "2027-01-02T04:59:00+09:00")
-        for raw in ["11月3日 11:00 ～ 12月2日 10:00 (JST)",
-                    "2026/2/30 10:00 - 2026/3/1 24:59 JST",
-                    "2026/2/1 10:00 ～ 2026/2/10 10:00 (サーバー時間)"]:
-            window = period(raw)
-            self.assertEqual((window["raw"], window["start"], window["end"]), (raw, None, None))
-        mixed = period("2026/1/1 04:00 (サーバー時間) - 2026/1/2 04:59 (JST)")
-        self.assertIsNone(mixed["start"])
-        self.assertEqual(mixed["end"], "2026-01-02T04:59:00+09:00")
-
-    def test_sections(self):
-        body = lines("<p>■ メンテナンス日時</p>2026/1/2 08:00~2026/1/2 12:00 JST<br>"
-                     "■ 宝箱<br>箱を探す。<br>イベント期間：Ver.1.0期間中<br>"
-                     "● 限定Sランクキャラ「風」<br>開放期間:1月5日開始後 - 2月1日<br>"
-                     "イベント説明:再登場<br><script>イベント期間：不正</script>")
-        first, second = extract("Ver.1.0正式リリース", "patch", body)
-        self.assertEqual(first["name"], "宝箱")
-        self.assertEqual(first["overview"], "箱を探す。")
-        self.assertEqual(second["overview"], "再登場")
-        self.assertTrue(second["needs_review"])
-        self.assertIsNone(classify("Ver.1.0事前ダウンロード＆アップデートのお知らせ"))
-        self.assertEqual(classify("Ver.1.0「空」正式リリース"), "patch")
-
-    def test_event_without_period(self):
-        item, = extract("イベント「幽境の激戦」", "event", ["画像参照"])
-        self.assertTrue(item["needs_review"])
-        self.assertEqual(item["series"], "幽境の激戦")
+    def test_categories(self):
+        for title, kind in [
+            ("Ver.1.0「空」正式リリース", "patch"),
+            ("Ver.1.0アップデート詳細", "patch"),
+            ("Ver.1.0事前ダウンロード＆アップデートのお知らせ", "maintenance"),
+            ("イベント跳躍・その1", "gacha"), ("イベント「風」開催", "event"),
+            ("ショップ更新", "update"), ("不具合の修正について", "other"),
+        ]:
+            self.assertEqual(classify(title), kind)
 
 
 class Local:
     def __init__(self):
         self.db = sqlite3.connect(":memory:")
+        self.db.row_factory = sqlite3.Row
 
     def query(self, sql, *params):
         return self.db.execute(sql, params)
@@ -92,19 +71,31 @@ class Local:
 
 class Storage(unittest.TestCase):
     @patch.object(sync, "articles")
-    @patch("gazer.releases.detail")
-    def test_archive(self, detail, articles):
+    def test_archive(self, articles):
         db = Local()
-        a = src.Article("https://example.com/1", "Ver.2.1イベント", "2026-01-01")
-        articles.return_value = [a, a]
-        detail.return_value = "【開催期間】<br>2026/1/1 10:00 ～ 2026/1/3 11:00 JST"
-        for _ in range(2):
-            self.assertEqual(sync.collect(db, ["genshin"]), 0)
-        self.assertEqual(db.db.total_changes, 1)
-        detail.return_value = detail.return_value.replace("1/3", "1/4")
-        sync.collect(db, ["genshin"])
-        detail.side_effect = [TimeoutError(), "イベント期間：Ver.1.1期間中"]
+        a = src.Article("https://example.com/1", "イベント", "2026-01-01T23:00:00Z")
+        b = src.Article("https://example.com/2", "特別スカウト", "2026-01-04")
+        articles.return_value = [a, a, b]
+        self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        articles.return_value = [src.Article(a.url, "追記", a.published)]
+        self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        articles.side_effect = [TimeoutError(), [a]]
         self.assertEqual(sync.collect(db, ["genshin", "star-rail"]), 1)
-        rows = db.query("SELECT game,version,ends_at FROM release_contents ORDER BY game").fetchall()
-        self.assertEqual(rows, [("genshin", "2.1", "2026-01-04T11:00:00+09:00"),
-                                ("star-rail", "2.1", None)])
+        rows = list(db.query("SELECT items FROM release_shelves ORDER BY game"))
+        self.assertEqual(len(rows), 2)
+        one, two = json.loads(rows[0]["items"])
+        self.assertEqual((one["kind"], two["title"]), ("gacha", "追記"))
+        self.assertTrue(two["published"].startswith("2026-01-02"))
+        self.assertEqual(set(two), {"title", "url", "published", "thumbnail", "kind"})
+
+    def test_pages(self):
+        with tempfile.TemporaryDirectory() as path:
+            out = Path(path) / "site"
+            build(out, "https://data-gazer-official.example.workers.dev")
+            for folder in ("all", "updates", "calendar"):
+                html = (out / "release-shelf" / folder / "index.html").read_text()
+                self.assertIn("/releases.json", html)
+                self.assertNotIn("WORKER_URL", html)
+                self.assertNotIn("editor.js", html)
+                self.assertIn(f'href="../{folder}/" aria-current="page"', html)
+                self.assertIn('href="../../reel-shelf/"', html)

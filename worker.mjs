@@ -181,6 +181,10 @@ async function serve(request, db) {
   if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path === '/releases.json') {
+    const {results} = await db.prepare('SELECT game, items, checked_at FROM release_shelves').all()
+    return reply(JSON.stringify(results.map(row => ({...row, items:JSON.parse(row.items)}))))
+  }
   if (path.startsWith('/guides/')) return guides(request,db,path.slice(7))
   if (path === '/versions.json') {
     const id = await db.prepare(version).first('revision')

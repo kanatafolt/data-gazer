@@ -1,76 +1,66 @@
-"""Archive article snapshots independently of YouTube retention and Pages."""
+"""Refresh one independent article index per game. No access to video tables."""
 
 import argparse
+import json
 import sys
+from datetime import datetime, timezone, timedelta
 
 from shared.games import GAMES
 from .cloud import Store, database, encode
 from .release_sources import articles
-from .releases import classify, parse
+from .releases import classify, thumbnail
 
+JST = timezone(timedelta(hours=9))
 TABLE = """
-CREATE TABLE IF NOT EXISTS release_articles (
-  game TEXT NOT NULL,
-  url TEXT NOT NULL,
-  payload TEXT NOT NULL CHECK(json_valid(payload)),
-  changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY(game, url)
+CREATE TABLE IF NOT EXISTS release_shelves (
+  game TEXT PRIMARY KEY,
+  items TEXT NOT NULL CHECK(json_valid(items)),
+  checked_at TEXT NOT NULL
 )
 """
-VIEW = """
-CREATE VIEW IF NOT EXISTS release_contents AS
-SELECT game, url, json_extract(payload,'$.version') AS version,
-       json_extract(payload,'$.published') AS published,
-       json_extract(item.value,'$.name') AS name,
-       json_extract(item.value,'$.category') AS category,
-       json_extract(item.value,'$.series') AS series,
-       json_extract(item.value,'$.overview') AS overview,
-       json_extract(item.value,'$.period.raw') AS period,
-       json_extract(item.value,'$.period.start') AS starts_at,
-       json_extract(item.value,'$.period.end') AS ends_at,
-       json_extract(item.value,'$.needs_review') AS needs_review
-FROM release_articles, json_each(payload,'$.contents') AS item
-"""
 UPSERT = """
-INSERT INTO release_articles(game,url,payload) VALUES (?,?,?)
-ON CONFLICT(game,url) DO UPDATE SET payload=excluded.payload, changed_at=CURRENT_TIMESTAMP
-WHERE release_articles.payload <> excluded.payload
+INSERT INTO release_shelves(game,items,checked_at) VALUES (?,?,?)
+ON CONFLICT(game) DO UPDATE SET items=excluded.items, checked_at=excluded.checked_at
 """
+
+
+def index(game, previous):
+    by_url = {row["url"]: row for row in previous}
+    seen = set()
+    for article in articles(game):
+        if article.url in seen:
+            continue
+        seen.add(article.url)
+        published = datetime.fromisoformat(article.published)
+        if published.tzinfo:
+            published = published.astimezone(JST)
+        title = article.title.strip()
+        if not title or not article.url.startswith("https://"):
+            raise ValueError("invalid headline")
+        by_url[article.url] = dict(url=article.url, title=title, published=published.isoformat(),
+                                  thumbnail=thumbnail(article.thumbnail))
+    if not seen and game not in ("fareidolia", "chaos-zero-nightmare"):
+        raise ValueError("empty index")
+    for item in by_url.values():
+        item["kind"] = classify(item["title"])
+    return sorted(by_url.values(), key=lambda row: row["published"], reverse=True)[:300]
 
 
 def collect(db, games):
     errors = 0
     if db:
         db.query(TABLE)
-        db.query(VIEW)
     for game in games:
-        seen = set()
-        saved = count = review = 0
         try:
-            for article in articles(game):
-                if article.url in seen:
-                    continue
-                seen.add(article.url)
-                kind = classify(article.title)
-                if not kind:
-                    continue
-                try:
-                    result = parse(game, article, kind)
-                    if db:
-                        db.query(UPSERT, game, article.url, encode(result))
-                    saved += 1
-                    count += len(result["contents"])
-                    review += result["needs_review"]
-                except Exception as exc:
-                    print(game, article.url, type(exc).__name__, file=sys.stderr)
-                    errors += 1
-            if not seen and game not in ("fareidolia", "chaos-zero-nightmare"):
-                raise ValueError("no source entries")
+            old = list(db.query("SELECT items FROM release_shelves WHERE game=?", game)) if db else []
+            rows = index(game, json.loads(old[0]["items"]) if old else [])
+            if db:
+                db.query(UPSERT, game, encode(rows), datetime.now(timezone.utc).isoformat())
+            print(game, "articles", len(rows), "images", sum(bool(x["thumbnail"]) for x in rows),
+                  "patches", sum(x["kind"] == "patch" for x in rows), flush=True)
         except Exception as exc:
-            print(game, "index", type(exc).__name__, file=sys.stderr)
+            print(game, "index", type(exc).__name__, getattr(exc, "code", ""), file=sys.stderr)
             errors += 1
-        print(game, "index", len(seen), "articles", saved, "contents", count,
-              "review", review, flush=True)
     return errors
 
 

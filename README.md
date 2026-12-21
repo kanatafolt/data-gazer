@@ -19,9 +19,11 @@ Reel Shelf のヘッダーにある「攻略」から専用ページを開きま
 
 「編集」から名前・条件・表示順を変更したり、動画ごとに振り分けを指定したりできます。条件や表示順は動画・ショート・ライブで共通です。表示順を変えても自動判定の優先順位は変わりません。手動指定は最優先で、「自動に戻す」で解除できます。Pages は読み込んだタイトルに判定を適用するので、過去の投稿にも反映され、追加の YouTube API 呼び出しは発生しません。
 
-## 公式リリース
+## Release Shelf
 
-[更新記事・開催期間の収集方法と保存形式](RELEASES.md) を参照してください。動画とは独立した [GitHub Actions](.github/workflows/releases.yml) で収集します。
+[公式記事](https://kanatafolt.github.io/data-gazer/release-shelf/all/) · [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/updates/) · [公開カレンダー](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
+
+[記事の取得先・見出しの分類と保存形式](RELEASES.md) を参照してください。動画とは独立した [GitHub Actions](.github/workflows/releases.yml) で収集します。
 
 ## 収集と更新
 

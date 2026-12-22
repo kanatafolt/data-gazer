@@ -71,7 +71,8 @@ class Sources(unittest.TestCase):
         self.assertEqual(sync.index("nte", first), first)
         get.side_effect = None
         get.return_value = '<div class="articleContent">本文のみ</div>'
-        self.assertEqual(sync.index("nte", first)[0]["thumbnail"], src.NTE + "/share.jpg")
+        get.assert_called_once_with(url)
+        self.assertEqual(sync.index("nte", [])[0]["thumbnail"], src.NTE + "/share.jpg")
 
     @patch.object(src, "get")
     def test_ananta_image_or_share(self, get):
@@ -83,31 +84,36 @@ class Sources(unittest.TestCase):
         ]
         first, = sync.index("ananta", [])
         self.assertEqual(first["thumbnail"], "https://www.anantagame.com/first")
-        second, = sync.index("ananta", [first])
+        second, = sync.index("ananta", [])
         self.assertEqual(second["thumbnail"], src.ANANTA_SHARE)
-
-    def test_image_window(self):
-        start = sync.datetime.fromisoformat("2026-01-01T00:37:00+09:00")
-        self.assertEqual(sync.image_window(start), sync.image_window(start + sync.timedelta(hours=11)))
-        self.assertNotEqual(sync.image_window(start), sync.image_window(start + sync.timedelta(hours=12)))
-        self.assertNotEqual(sync.image_window(start), sync.image_window(start - sync.timedelta(hours=1)))
 
     @patch.object(sync, "articles")
     @patch.object(sync, "article_images")
-    def test_scheduled_images(self, images, articles):
+    @patch.object(sync, "classify", wraps=classify)
+    def test_only_new_urls(self, classify_title, images, articles):
         a, b = src.AZUR + "/1", src.AZUR + "/2"
         articles.return_value = [src.Article(a, "イベント", "2026-01-01")]
         images.return_value = {a: "https://example.org/cover"}
-        old = sync.index("azur-promilia", [], reuse_images=True)
+        old = sync.index("azur-promilia", [])
+        original = old[0].copy()
         images.reset_mock()
-        self.assertEqual(sync.index("azur-promilia", old, reuse_images=True), old)
+        classify_title.reset_mock()
+        articles.return_value = [src.Article(a, "追記", "changed")]
+        self.assertEqual(sync.index("azur-promilia", old), [original])
         images.assert_not_called()
+        classify_title.assert_not_called()
         articles.return_value.append(src.Article(b, "新着", "2026-01-02"))
-        sync.index("azur-promilia", old, reuse_images=True)
+        rows = sync.index("azur-promilia", old)
+        self.assertEqual(rows[1], original)
         images.assert_called_once_with("azur-promilia", {b})
-        articles.return_value[0] = src.Article(a, "追記", "2026-01-01")
-        sync.index("azur-promilia", old, reuse_images=True)
-        images.assert_called_with("azur-promilia", {a, b})
+        classify_title.assert_called_once_with("新着")
+
+    @patch.object(sync, "articles")
+    @patch.object(sync, "article_images")
+    def test_dry_run_only_fetches_list(self, images, articles):
+        articles.return_value = [src.Article(src.AZUR + "/8", "イベント", "2026-01-01")]
+        self.assertEqual(sync.collect(None, ["azur-promilia"]), 0)
+        images.assert_not_called()
 
     def test_stove(self):
         post = dict(channel_seq=11035, user_info=dict(grade_code="user"))
@@ -145,16 +151,35 @@ class Storage(unittest.TestCase):
         b = src.Article("https://example.com/2", "特別スカウト", "2026-01-04")
         articles.return_value = [a, a, b]
         self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        writes = db.db.total_changes
         articles.return_value = [src.Article(a.url, "追記", a.published)]
         self.assertEqual(sync.collect(db, ["genshin"]), 0)
+        self.assertEqual(writes, db.db.total_changes)
         articles.side_effect = [TimeoutError(), [a]]
         self.assertEqual(sync.collect(db, ["genshin", "star-rail"]), 1)
         rows = list(db.query("SELECT items FROM release_shelves ORDER BY game"))
         self.assertEqual(len(rows), 2)
         one, two = json.loads(rows[0]["items"])
-        self.assertEqual((one["kind"], two["title"]), ("gacha", "追記"))
+        self.assertEqual((one["kind"], two["title"]), ("gacha", "イベント"))
         self.assertTrue(two["published"].startswith("2026-01-02"))
         self.assertEqual(set(two), {"title", "url", "published", "thumbnail", "kind"})
+
+    @patch.object(sync, "LIMIT", 1)
+    @patch.object(sync, "articles")
+    @patch.object(sync, "article_images", return_value={})
+    def test_retired_url_stays_retired(self, images, articles):
+        db = Local()
+        a = src.Article(src.AZUR + "/1", "旧", "2026-01-01")
+        b = src.Article(src.AZUR + "/2", "新", "2026-01-02")
+        for article in [a, b]:
+            articles.return_value = [article]
+            self.assertEqual(sync.collect(db, ["azur-promilia"]), 0)
+        images.reset_mock()
+        writes = db.db.total_changes
+        articles.return_value = [src.Article(a.url, "再掲", "2026-02-01")]
+        self.assertEqual(sync.collect(db, ["azur-promilia"]), 0)
+        self.assertEqual(writes, db.db.total_changes)
+        images.assert_not_called()
 
     def test_pages(self):
         with tempfile.TemporaryDirectory() as path:

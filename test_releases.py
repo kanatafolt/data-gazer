@@ -86,6 +86,29 @@ class Sources(unittest.TestCase):
         second, = sync.index("ananta", [first])
         self.assertEqual(second["thumbnail"], src.ANANTA_SHARE)
 
+    def test_image_window(self):
+        start = sync.datetime.fromisoformat("2026-01-01T00:37:00+09:00")
+        self.assertEqual(sync.image_window(start), sync.image_window(start + sync.timedelta(hours=11)))
+        self.assertNotEqual(sync.image_window(start), sync.image_window(start + sync.timedelta(hours=12)))
+        self.assertNotEqual(sync.image_window(start), sync.image_window(start - sync.timedelta(hours=1)))
+
+    @patch.object(sync, "articles")
+    @patch.object(sync, "article_images")
+    def test_scheduled_images(self, images, articles):
+        a, b = src.AZUR + "/1", src.AZUR + "/2"
+        articles.return_value = [src.Article(a, "イベント", "2026-01-01")]
+        images.return_value = {a: "https://example.org/cover"}
+        old = sync.index("azur-promilia", [], reuse_images=True)
+        images.reset_mock()
+        self.assertEqual(sync.index("azur-promilia", old, reuse_images=True), old)
+        images.assert_not_called()
+        articles.return_value.append(src.Article(b, "新着", "2026-01-02"))
+        sync.index("azur-promilia", old, reuse_images=True)
+        images.assert_called_once_with("azur-promilia", {b})
+        articles.return_value[0] = src.Article(a, "追記", "2026-01-01")
+        sync.index("azur-promilia", old, reuse_images=True)
+        images.assert_called_with("azur-promilia", {a, b})
+
     def test_stove(self):
         post = dict(channel_seq=11035, user_info=dict(grade_code="user"))
         self.assertFalse(src.official(post))

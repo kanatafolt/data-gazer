@@ -1,6 +1,10 @@
 # 公式リリースの収集
 
-[Sync official releases](.github/workflows/releases.yml) は main で日本時間 00:37、12:37 に実行予定。約6週間ごとの更新に加えて、期間中に追加される後半のガチャや訂正を拾う。手動実行は既定で書き込みなし。game に [ゲームID](shared/games.json) を指定すると1本だけ確認できる。
+[Sync official releases](.github/workflows/releases.yml) は main で毎時37分に実行予定。動画の毎時17分とずらしている。GitHub 側の混雑で遅延やスキップが起こる場合がある。約6週間ごとの更新に加えて、期間中に追加される後半のガチャや訂正を拾う。手動実行は既定で書き込みなし。game に [ゲームID](shared/games.json) を指定すると1本だけ確認できる。
+
+定期実行では全タイトルの一覧を毎回確認する。本文から取得する画像は新着と見出し変更時に確認し、既存分は日本時間の0時・12時を過ぎた最初の同期で再確認する。手動実行時はすべて再確認する。
+
+13タイトルの一覧取得は通常1回21リクエスト。本文の画像確認は現状で最大15件のNTE、7件のANANTA、アズールプロミリアの一括取得1回が加わる。各公式サイト独自のアクセス制限に注意。YouTube Data API は使用しない。Cloudflare API は全タイトルの同期で通常28リクエスト（DB一覧、テーブル確認、13ゲームの読み書き）。[上限](https://developers.cloudflare.com/fundamentals/api/reference/limits/) は他の処理と共有する。
 
 ## 取得先
 

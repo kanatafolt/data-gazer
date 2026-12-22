@@ -41,6 +41,38 @@ class Sources(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(src.articles("azur-promilia"))
 
+    def test_first_image(self):
+        html = ('<img src="/logo"><div class="articleContent extra"><div>本文</div>'
+                '<img src="/pixel" width="1"><img data-src="//cdn.example.org/first.jpg">'
+                '<img src="/second"></div><img src="/footer">')
+        self.assertEqual(src.first_image(html, src.NTE, "articleContent"),
+                         "https://cdn.example.org/first.jpg")
+        self.assertEqual(src.first_image('<div class="articleContent"></div><img src="/footer">',
+                                         src.NTE, "articleContent"), "")
+
+    @patch.object(src, "api")
+    def test_azur_image(self, api):
+        api.return_value = {"data": {"rows": [
+            {"id": 8, "content": '<p><img src="/cover.png"></p><img src="/more.png">'},
+            {"id": 9, "content": "unlisted"}]}}
+        url = src.AZUR + "/8"
+        self.assertEqual(src.article_images("azur-promilia", {url}),
+                         {url: "https://azurpromilia.jp/cover.png"})
+
+    @patch.object(sync, "articles")
+    @patch.object(src, "get")
+    def test_missing_image_and_detail_failure(self, get, articles):
+        url = src.NTE + "/jp/article/news/test.html"
+        articles.return_value = [src.Article(url, "イベント", "2026-01-01", src.NTE + "/share.jpg")]
+        get.return_value = '<div class="articleContent"><img src="/first.jpg"></div>'
+        first = sync.index("nte", [])
+        self.assertEqual(first[0]["thumbnail"], src.NTE + "/first.jpg")
+        get.side_effect = TimeoutError()
+        self.assertEqual(sync.index("nte", first), first)
+        get.side_effect = None
+        get.return_value = '<div class="articleContent">本文のみ</div>'
+        self.assertEqual(sync.index("nte", first)[0]["thumbnail"], src.NTE + "/share.jpg")
+
     def test_stove(self):
         post = dict(channel_seq=11035, user_info=dict(grade_code="user"))
         self.assertFalse(src.official(post))
@@ -92,9 +124,15 @@ class Storage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             out = Path(path) / "site"
             build(out, "https://data-gazer-official.example.workers.dev")
-            for folder in ("all", "updates", "calendar"):
+            shelf = out / "release-shelf"
+            self.assertIn("Release Shelf に戻る", (shelf / "privacy.html").read_text())
+            self.assertIn("kind=patch", (shelf / "updates/index.html").read_text())
+            for folder in ("all", "calendar"):
                 html = (out / "release-shelf" / folder / "index.html").read_text()
                 self.assertIn("/releases.json", html)
+                self.assertIn('href="../privacy.html"', html)
+                self.assertIn('カレンダー(仮)', html)
+                self.assertNotIn('href="../updates/"', html)
                 self.assertNotIn("WORKER_URL", html)
                 self.assertNotIn("editor.js", html)
                 self.assertIn(f'href="../{folder}/" aria-current="page"', html)

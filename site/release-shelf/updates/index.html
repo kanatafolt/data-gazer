@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>バージョン更新 | Release Shelf</title>
+<script>
+  const params = new URLSearchParams(location.search)
+  params.set('kind', 'patch')
+  location.replace('../all/?' + params)
+</script>
+<a href="../all/?kind=patch">バージョン更新の記事一覧へ</a>
+</html>

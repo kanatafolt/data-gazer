@@ -24,11 +24,11 @@
 
 ## Release Shelf
 
-[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/updates/) ・ [公開カレンダー](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
+[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) ・ [カレンダー(仮)](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
 
-[分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。カレンダーは記事公開日を表示する。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文の解析、開催期間の推定、AI、X API は利用しない。
+[分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。カレンダーは記事公開日を表示する。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文からの開催情報の抽出、開催期間の推定、AI、X API は利用しない。
 
-画像は配信元の一覧で取得した URL から直接表示する。NTE は公式の共通画像を使う。画像のない記事や画像取得失敗時はタイトル名のカードを表示する。原文リンクは新しいタブで開く。
+画像は配信元の URL から直接表示する。アズールプロミリアは公式サイトのニュース API の本文、NTE は各記事の本文から最初の画像 URL を取得する。NTE で本文に画像がない場合は公式の共通画像を使う。本文や画像本体は保存しない。画像のない記事や画像取得失敗時はタイトル名のカードを表示する。原文リンクは新しいタブで開く。
 
 ## 保存と運用
 

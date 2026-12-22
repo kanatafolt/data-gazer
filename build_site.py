@@ -37,7 +37,7 @@ def build_releases(output, endpoint):
     games = (ROOT / "shared/games.json").read_text()
     app = shelf / "app.js"
     app.write_text(f"const games = {games};\n" + app.read_text())
-    for folder, title in (("all", "公式記事"), ("updates", "バージョン更新"), ("calendar", "公開カレンダー")):
+    for folder, title in (("all", "公式記事"), ("calendar", "カレンダー(仮)")):
         target = shelf / folder
         target.mkdir()
         html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)

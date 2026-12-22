@@ -20,7 +20,7 @@ let game, mode, kind, oldest, month, listView = false
 function readState() {
   const query = new URLSearchParams(location.search)
   game = Object.hasOwn(games,query.get('game')) ? query.get('game') : ''
-  kind = page==='updates' ? 'patch' : Object.hasOwn(categories,query.get('kind')) ? query.get('kind') : ''
+  kind = Object.hasOwn(categories,query.get('kind')) ? query.get('kind') : ''
   mode = calendar ? 'latest' : query.get('mode')==='games' ? 'games' :
     page==='all' && query.get('mode')==='categories' ? 'categories' : 'latest'
   month = /^\d{4}-(0[1-9]|1[012])$/.test(query.get('month')) ? query.get('month') : today().slice(0,7)
@@ -29,7 +29,7 @@ function readState() {
 }
 
 function params(changes={}) {
-  const values = {game,mode:mode==='latest'?'':mode,kind:page==='updates'?'':kind,
+  const values = {game,mode:mode==='latest'?'':mode,kind,
     order:oldest?'old':'',q:search.value,month:calendar?month:'',...changes}
   const query = new URLSearchParams(Object.entries(values).filter(([,v])=>v))
   return query.size ? '?'+query : ''
@@ -258,6 +258,7 @@ function mark(selector,index) {
 }
 
 function render() {
+  $('.privacy').hash = page + location.search
   if (!signature) return
   const selected = feed.find(c=>c.game===game)
   const grouped = mode==='categories' && !kind
@@ -269,7 +270,7 @@ function render() {
     terms.every(t=>normalize(games[r.game]+' '+r.title+' '+categories[r.kind]).includes(t)))
   if (oldest) items.reverse()
   for (const a of document.querySelectorAll('.shelf-tabs a')) {
-    a.search = params({mode:'',month:'',kind:a.pathname.endsWith('/updates/') || page==='updates' ? '' : kind})
+    a.search = params({mode:'',month:'',kind})
   }
   mark('#filters',feed.indexOf(selected)+1)
   for (const b of $('#tabs').children) b.setAttribute('aria-pressed',mode===b.dataset.mode)
@@ -277,7 +278,7 @@ function render() {
   $('#views').hidden = calendar || mode!=='latest'
   mark('#views',Number(listView))
   const tabs = $('#mini-tabs')
-  tabs.hidden = page==='updates' || grouped
+  tabs.hidden = grouped
   if (!tabs.hidden) fillTabs(tabs,selected,['',...Object.keys(categories)])
   $('.back').hidden = !detail
   $('.back').href = location.pathname+params({kind:'',order:''})

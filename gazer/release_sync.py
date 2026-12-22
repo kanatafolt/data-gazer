@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 
 from shared.games import GAMES
 from .cloud import Store, database, encode
-from .release_sources import articles
+from .release_sources import article_images, articles
 from .releases import classify, thumbnail
 
 JST = timezone(timedelta(hours=9))
@@ -41,6 +41,12 @@ def index(game, previous):
                                   thumbnail=thumbnail(article.thumbnail))
     if not seen and game not in ("fareidolia", "chaos-zero-nightmare"):
         raise ValueError("empty index")
+    if game in ("nte", "azur-promilia"):
+        images = article_images(game, seen)
+        prior = {row["url"]: row["thumbnail"] for row in previous}
+        for url in seen:
+            row = by_url[url]
+            row["thumbnail"] = thumbnail(images.get(url, prior.get(url))) or row["thumbnail"]
     for item in by_url.values():
         item["kind"] = classify(item["title"])
     return sorted(by_url.values(), key=lambda row: row["published"], reverse=True)[:300]

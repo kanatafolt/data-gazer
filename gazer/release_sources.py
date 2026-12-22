@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
@@ -15,6 +17,7 @@ HOYO = {"genshin": 2, "star-rail": 6, "zenless-zone-zero": 8,
 LAB = "https://bbs-api-os.hoyolab.com/community/post/wapi/"
 END = "https://endfield.gryphline.com/ja-jp/news"
 NTE = "https://nte.perfectworld.com"
+AZUR_CMS = "https://azurpromilia.jp/official/api/webcms/official?key=news&index=1&size=50"
 AZUR = "https://azurpromilia.jp/news"
 SILVER = "https://silverpalace.elementagames.com"
 SILVER_API = SILVER + "/server/index.php/home/news_"
@@ -71,6 +74,68 @@ def japanese(post, game):
 def official(post):
     return (post["channel_seq"] == 11035
             and post["user_info"]["grade_code"] == "official")
+
+
+class FirstImage(HTMLParser):
+    """Read only the first image in CMS content or the NTE article container."""
+
+    def __init__(self, url, container=None):
+        super().__init__()
+        self.url = url
+        self.container = container
+        self.depth = 0
+        self.image = ""
+
+    def handle_starttag(self, tag, attrs):
+        if self.image:
+            return
+        attr = dict(attrs)
+        if self.container and tag == "div":
+            if self.depth or self.container in (attr.get("class") or "").split():
+                self.depth += 1
+        if tag != "img" or (self.container and not self.depth):
+            return
+        src = attr.get("data-src") or attr.get("src")
+        if not src or attr.get("width") == "1" or attr.get("height") == "1":
+            return
+        url = urljoin(self.url, src.strip())
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname and not parsed.username:
+            self.image = url
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self.depth:
+            self.depth -= 1
+
+
+def first_image(html, url, container=None):
+    parser = FirstImage(url, container)
+    parser.feed(html)
+    parser.close()
+    return parser.image
+
+
+def article_images(game, urls):
+    # An unavailable detail page should not prevent a headline from being indexed.
+    images = {}
+    if game == "azur-promilia":
+        try:
+            rows = api(AZUR_CMS)["data"]["rows"]
+            for row in rows:
+                url = AZUR + "/" + str(int(row["id"]))
+                if url in urls:
+                    images[url] = first_image(row.get("content") or "", url)
+        except (URLError, OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            print(game, "thumbnail feed", type(exc).__name__)
+    elif game == "nte":
+        for url in urls:
+            if not url.startswith(NTE + "/jp/article/news/"):
+                continue
+            try:
+                images[url] = first_image(get(url), url, "articleContent")
+            except (URLError, OSError, ValueError) as exc:
+                print(game, "thumbnail", url, type(exc).__name__)
+    return images
 
 
 def articles(game):

@@ -73,6 +73,19 @@ class Sources(unittest.TestCase):
         get.return_value = '<div class="articleContent">本文のみ</div>'
         self.assertEqual(sync.index("nte", first)[0]["thumbnail"], src.NTE + "/share.jpg")
 
+    @patch.object(src, "get")
+    def test_ananta_image_or_share(self, get):
+        url = src.ANANTA + "activity/20261208/41401_1322251.html"
+        listing = f'<a href="{url}" class="news-item"><div class="news-title">告知</div></a>'
+        get.side_effect = [
+            listing, '<img src="/nav"><article id="article"><img src="/first"><img src="/second"></article>',
+            listing, '<article id="article">本文</article><img src="/footer">',
+        ]
+        first, = sync.index("ananta", [])
+        self.assertEqual(first["thumbnail"], "https://www.anantagame.com/first")
+        second, = sync.index("ananta", [first])
+        self.assertEqual(second["thumbnail"], src.ANANTA_SHARE)
+
     def test_stove(self):
         post = dict(channel_seq=11035, user_info=dict(grade_code="user"))
         self.assertFalse(src.official(post))

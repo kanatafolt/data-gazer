@@ -258,7 +258,6 @@ function mark(selector,index) {
 }
 
 function render() {
-  $('.privacy').hash = page + location.search
   if (!signature) return
   const selected = feed.find(c=>c.game===game)
   const grouped = mode==='categories' && !kind

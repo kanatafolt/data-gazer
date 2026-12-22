@@ -24,6 +24,7 @@ SILVER_API = SILVER + "/server/index.php/home/news_"
 STOVE = "https://api.onstove.com/cwms/"
 NC = "https://api-community.plaync.com/astra/board/"
 ANANTA = "https://www.anantagame.com/jp/news/"
+ANANTA_SHARE = "https://www.anantagame.com/images/20260826/1787736675477_7ddc592807.jpg"
 NEXON = "https://jp.nexon.com/news/"
 
 
@@ -77,12 +78,13 @@ def official(post):
 
 
 class FirstImage(HTMLParser):
-    """Read only the first image in CMS content or the NTE article container."""
+    """Read only the first image in CMS content or an article container."""
 
     def __init__(self, url, container=None):
         super().__init__()
         self.url = url
         self.container = container
+        self.tag = "article" if container == "article" else "div"
         self.depth = 0
         self.image = ""
 
@@ -90,8 +92,8 @@ class FirstImage(HTMLParser):
         if self.image:
             return
         attr = dict(attrs)
-        if self.container and tag == "div":
-            if self.depth or self.container in (attr.get("class") or "").split():
+        if self.container and tag == self.tag:
+            if self.depth or tag == "article" or self.container in (attr.get("class") or "").split():
                 self.depth += 1
         if tag != "img" or (self.container and not self.depth):
             return
@@ -104,7 +106,7 @@ class FirstImage(HTMLParser):
             self.image = url
 
     def handle_endtag(self, tag):
-        if tag == "div" and self.depth:
+        if tag == self.tag and self.depth:
             self.depth -= 1
 
 
@@ -127,12 +129,13 @@ def article_images(game, urls):
                     images[url] = first_image(row.get("content") or "", url)
         except (URLError, OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             print(game, "thumbnail feed", type(exc).__name__)
-    elif game == "nte":
+    elif game in ("nte", "ananta"):
+        prefix, container = (NTE + "/jp/article/news/", "articleContent") if game == "nte" else (ANANTA, "article")
         for url in urls:
-            if not url.startswith(NTE + "/jp/article/news/"):
+            if not url.startswith(prefix):
                 continue
             try:
-                images[url] = first_image(get(url), url, "articleContent")
+                images[url] = first_image(get(url), url, container)
             except (URLError, OSError, ValueError) as exc:
                 print(game, "thumbnail", url, type(exc).__name__)
     return images
@@ -198,7 +201,7 @@ def articles(game):
     elif game == "ananta":
         pattern = r'href="(https://www\.anantagame\.com/jp/news/\w+/(\d{8})/[\d_]+\.html)"[^>]*class="news-item">.*?class="news-title">([^<]+)'
         for url, date, title in required(re.findall(pattern, get(ANANTA), re.S)):
-            yield Article(url, unescape(title), datetime.strptime(date, "%Y%m%d").date().isoformat())
+            yield Article(url, unescape(title), datetime.strptime(date, "%Y%m%d").date().isoformat(), ANANTA_SHARE)
     elif game == "fareidolia":
         pattern = r'href="/news/(\d+)\?[^"]*">([^<]+)</a><time datetime="([\d-]+)"'
         for pid, title, date in required(re.findall(pattern, get(NEXON))):

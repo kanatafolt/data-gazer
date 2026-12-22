@@ -5,22 +5,16 @@
 <meta name="referrer" content="no-referrer">
 <title>利用条件とプライバシー | Release Shelf</title>
 <link rel="icon" href="./favicon.svg">
-<style>body{font:1rem/1.9 system-ui;color:#25334a;max-width:42rem;margin:5vh auto;padding:1rem}a{color:#2859ab}h2{font-size:1.2rem;margin-top:2rem}</style>
-<a id="back" href="./all/">‹ Release Shelf に戻る</a>
+<link rel="stylesheet" href="../privacy.css">
+<script defer src="../privacy.js"></script>
+<a id="back" data-pages="all calendar" href="./all/">‹ Release Shelf に戻る</a>
 <h1>利用条件とプライバシー</h1>
 <p>Release Shelf は、ゲームの公式サイトや公式コミュニティで公開された記事を一覧にする非公式サービスです。記事と画像の権利は各権利者に帰属します。リンク先では各配信元の利用条件とプライバシーポリシーが適用されます。</p>
 <h2>記事の分類と日付</h2>
 <p>見出しからカテゴリを自動判定するため、誤分類や掲載漏れが生じることがあります。カレンダー(仮)に表示するのは記事の公開日です。開催期間や最新の変更内容はリンク先の公式記事をご確認ください。</p>
 <h2>取得する情報</h2>
-<p>記事の見出し、公開日時、記事と画像のURL、カテゴリをゲームごとに最大300件、Cloudflare D1 に保存します。アズールプロミリアとNTEでは本文の先頭画像を探すために記事内容も読み取ります。本文と画像の実体は保存しません。ゲームのアイコンには Reel Shelf で取得した公式 YouTube チャンネルの公開画像を使用しています。</p>
+<p>記事の見出し、公開日時、記事と画像のURL、カテゴリをゲームごとに最大300件、Cloudflare D1 に保存します。アズールプロミリア、NTE、無限大ANANTAでは本文の先頭画像を探すために記事内容も読み取ります。本文と画像の実体は保存しません。ゲームのアイコンには Reel Shelf で取得した公式 YouTube チャンネルの公開画像を使用しています。</p>
 <h2>閲覧時の通信</h2>
 <p>ページや画像の表示時に、GitHub Pages、Cloudflare、各ゲームの画像配信元や Google にIPアドレスなどの通信情報が送られます。検索と絞り込みはブラウザ内で行います。検索語や選択条件はURLに含まれるため、リンクを共有する際はご注意ください。独自の広告・解析用 Cookie は使用しません。</p>
 <p><a href="https://github.com/kanatafolt/data-gazer/issues">お問い合わせ・削除依頼</a>（公開されるため個人情報は入力しないでください）</p>
-<script>
-  const state = location.hash.slice(1)
-  if (/^(all|calendar)(\?|$)/.test(state)) {
-    const [page, query] = state.split('?')
-    document.getElementById('back').href = './' + page + '/' + (query ? '?' + query : '')
-  }
-</script>
 </html>

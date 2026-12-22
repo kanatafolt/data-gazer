@@ -41,7 +41,7 @@ def index(game, previous):
                                   thumbnail=thumbnail(article.thumbnail))
     if not seen and game not in ("fareidolia", "chaos-zero-nightmare"):
         raise ValueError("empty index")
-    if game in ("nte", "azur-promilia"):
+    if game in ("nte", "azur-promilia", "ananta"):
         images = article_images(game, seen)
         prior = {row["url"]: row["thumbnail"] for row in previous}
         for url in seen:

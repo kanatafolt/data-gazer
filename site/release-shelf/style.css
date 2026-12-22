@@ -1,79 +1,42 @@
-* {box-sizing:border-box}
-body {margin:0;background:#f8f9fc;color:#202139;font:14px Arial,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;--accent:#087970}
-.wrap {width:min(1240px,91%);margin:auto}
-header {background:white;border-bottom:1px solid #e6e7ef}
-header .wrap,.heading,nav,.brand,label,.filters,.meta,#month:not([hidden]) {display:flex;align-items:center;gap:14px}
-header .wrap {min-height:78px}
-a {text-decoration:none;color:inherit}
-.brand {font-size:25px;letter-spacing:-1.2px;font-weight:800;gap:10px}
-label {background:#f4f5fa;border-radius:24px;padding:0 17px;gap:10px;width:min(345px,45%);color:#73778c;margin-left:auto}
-label:focus-within {outline:2px solid var(--accent)}
-svg {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-input,button,select {font:inherit;color:inherit;background:none;border:none;min-width:0}
-input {width:100%;height:41px;outline:none}
-button,select {cursor:pointer;background:white;border:1px solid #dfe2ec;border-radius:10px;padding:0 12px;height:38px}
-button:hover,select:hover {color:var(--accent);border-color:currentColor}
-.heading {margin:38px 0 22px}
-h1 {font-size:30px;margin:0}
-#count {font-weight:bold;font-size:13px;color:var(--accent);background:#def3ef;padding:6px 12px;border-radius:20px}
-#count:empty,#notice:empty {display:none}
-#sync {margin-left:auto}
-small,time,#notice {color:#646980;font-size:13px}
-#refresh {width:36px;padding:0;border-radius:50%;line-height:0}
-nav {gap:28px;border-bottom:1px solid #dddfea;color:#676c80;font-weight:bold}
-nav a {padding:12px 0;border-bottom:3px solid transparent}
-nav a[aria-current],nav a:hover {color:var(--accent);border-color:currentColor}
-.filters {margin:22px 0;gap:10px}
-#order,#month {margin-left:auto}
-#month button {font-size:24px}
-.cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 22px;padding-bottom:32px}
-.picture {position:relative;aspect-ratio:16/9;border-radius:13px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#d7f2ec,#e2e7fa);color:#275365;font-weight:bold;font-size:17px}
-.picture img {position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
-.meta {justify-content:space-between;margin:13px 0 7px}
+/* Shared shelf controls and card layout come from Reel Shelf. */
+.tools {flex-wrap:wrap}
+.tools .mini-tabs {margin:0;padding:0;flex:1 1 560px}
+.tools #date-order {margin-left:auto}
+#month strong {font-size:16px;padding:0}
+.calendar b:before {display:none}
+.calendar strong {padding:0;font-size:12px;text-align:left}
+@media(max-width:980px){
+ header .wrap {flex-wrap:wrap;height:auto;padding:14px 0;gap:12px}
+ header label {order:1;width:100%;margin:0}
+ .shelf-tabs {margin:0}
+}
+@media(max-width:680px){
+ .site-nav {width:100%;flex-wrap:wrap;gap:8px}
+ .shelf-tabs {width:100%}
+ .shelf-tabs a {flex:1;text-align:center;font-size:13px;padding:9px 6px}
+ header label {flex:1;order:0;padding:0 10px}
+}
 [data-kind] {--ink:#565d76;--wash:#e9ebf3}
 [data-kind=patch] {--ink:#08756b;--wash:#d9f2ed}
 [data-kind=gacha] {--ink:#7040b9;--wash:#efe6ff}
 [data-kind=event] {--ink:#ad4361;--wash:#ffe7ee}
 [data-kind=maintenance] {--ink:#915706;--wash:#fff0d8}
 [data-kind=update] {--ink:#255aba;--wash:#e5edff}
-.category {color:var(--ink);background:var(--wash);font-size:12px;padding:4px 9px;border-radius:6px;font-weight:700}
-h2 {margin:0 0 7px;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
-.cards a:hover h2 {color:var(--accent);text-decoration:underline}
-#more {display:block;margin:0 auto 55px;padding:0 38px;color:var(--accent)}
-#more[hidden] {display:none}
 .calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#e3e6ef;gap:1px;border:1px solid #e3e6ef;border-radius:12px;overflow:hidden;margin:18px 0 50px}
 .calendar b {background:#eff1f7;text-align:center;padding:9px}
-section {background:white;min-height:110px;padding:8px}
-section time {display:inline-block;padding:4px 7px;font-weight:bold}
-section time[aria-current] {background:var(--accent);color:white;border-radius:15px}
-section a {display:block;padding:6px 8px;margin-top:6px;background:var(--wash);border-left:3px solid var(--ink);border-radius:4px;font-size:12px}
-section a:hover {outline:1px solid var(--ink)}
-section strong {color:var(--ink);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-section span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
-@media(max-width:1000px){.cards {grid-template-columns:repeat(3,minmax(0,1fr))}}
+.day {background:white;min-height:110px;padding:8px}
+.day time {display:inline-block;padding:4px 7px;font-weight:bold}
+.day time[aria-current] {background:var(--accent);color:white;border-radius:15px}
+.day a {display:block;padding:6px 8px;margin-top:6px;background:var(--wash);border-left:3px solid var(--ink);border-radius:4px;font-size:12px}
+.day a:hover {outline:1px solid var(--ink)}
+.day strong {color:var(--ink);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
 @media(max-width:760px){
- header .wrap,.filters {flex-wrap:wrap}
- header .wrap {padding:14px 0}
- label {width:100%}
- .heading {margin:24px 0 10px;gap:8px;flex-wrap:wrap}
- h1 {font-size:23px}
- #sync {order:4;width:100%;font-size:11px}
- #refresh {margin-left:auto}
- nav {gap:16px;font-size:13px}
- .filters {margin:16px 0;gap:7px}
- select {max-width:44%;font-size:12px;padding:0 4px}
- #order {max-width:25%}
- .cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
- .meta {gap:3px;flex-wrap:wrap;margin:8px 0 5px}
- .category,time,small {font-size:11px}
- .category {padding:3px 5px}
- h2 {font-size:14px}
- .picture {font-size:12px}
- #month {width:100%;justify-content:space-between}
  .calendar {display:block}
  .calendar b,.empty {display:none}
- section {min-height:0;border-bottom:1px solid #dddfea}
- section time:after {content:"日"}
- section a {padding:10px}
- section span {display:block}
+ .day {min-height:0;border-bottom:1px solid #dddfea}
+ .day time:after {content:"日"}
+ .day a {padding:10px}
+ .day span {display:block}
 }
+.month-view {display:block}

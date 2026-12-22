@@ -7,31 +7,61 @@
 <title>PAGE_TITLE | Release Shelf</title>
 <link rel="icon" href="../favicon.svg">
 <link rel="stylesheet" href="../../menu.css">
+<link rel="stylesheet" href="../../reel-shelf/style.css">
 <link rel="stylesheet" href="../style.css">
 <script defer src="../../menu.js"></script>
 <script defer src="../app.js"></script>
 <body data-page="PAGE_KEY">
 <header><div class="wrap">
+  <nav class="site-nav" aria-label="サイト内移動">
   <!-- site-menu -->
-  <a class="brand" href="../all/"><img width="40" height="40" alt="" src="../favicon.svg">Release Shelf</a>
-  <label><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    <input type="search" aria-label="記事を検索" placeholder="見出し・ゲーム名を検索"></label>
+  <a class="logo" href="./"><img src="../favicon.svg" width="40" height="40" alt="">Release Shelf</a>
+  <div class="shelf-tabs" role="group" aria-label="記事の表示内容">
+    <a href="../all/">一覧</a>
+    <a href="../updates/">バージョン更新</a>
+    <a href="../calendar/">カレンダー</a>
+  </div>
+  </nav>
+  <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="見出し・ゲーム名を検索" placeholder="見出し・ゲーム名を検索"></label>
+  <a class="privacy" href="../../privacy.html">利用条件とプライバシー</a>
 </div></header>
 <main class="wrap">
-  <div class="heading"><h1>PAGE_TITLE</h1><span id="count"></span>
-    <small id="sync"></small><button id="refresh" title="一覧を再読み込み" aria-label="一覧を再読み込み"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button>
+  <div class="heading">
+    <h1>PAGE_TITLE</h1>
+    <span id="sync-note" aria-live="polite"></span>
+    <button id="sync" title="公開データの更新を確認">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新
+    </button>
   </div>
-  <nav aria-label="表示内容">
-    <a href="../all/">記事一覧</a><a href="../updates/">バージョン更新</a><a href="../calendar/">公開カレンダー</a>
-  </nav>
-  <div class="filters">
-    <select id="game" aria-label="ゲーム"><option value="">すべてのゲーム</option></select>
-    <select id="kind" aria-label="カテゴリ"><option value="">全カテゴリ</option></select>
-    <select id="order" aria-label="公開日順"><option value="new">新しい順</option><option value="old">古い順</option></select>
-    <div id="month" hidden><button aria-label="前の月">‹</button><strong></strong><button aria-label="次の月">›</button></div>
+  <nav id="filters" aria-label="ゲーム選択"></nav>
+  <div class="bar">
+    <div id="tabs">
+      <button data-mode="latest">新着順</button>
+      <button data-mode="games">ゲーム別</button>
+      <button data-mode="categories">カテゴリ別</button>
+    </div>
+    <div id="month" class="controls" hidden>
+      <button aria-label="前の月">‹</button><strong></strong><button aria-label="次の月">›</button>
+    </div>
+    <span id="count"></span>
   </div>
-  <p id="notice" role="status">読み込み中…</p>
-  <div id="results"></div>
-  <button id="more" hidden>さらに表示</button>
+  <div class="tools">
+    <nav class="mini-tabs" id="mini-tabs" aria-label="カテゴリ選択"></nav>
+    <div id="views">
+      <button aria-label="グリッド表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+      <button aria-label="リスト表示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+    </div>
+  </div>
+  <a class="back" hidden>‹ カテゴリ一覧に戻る</a>
+  <div class="series-heading">
+    <h2></h2>
+      <button type="button" id="date-order" aria-label="公開日時を古い順に表示" aria-pressed="false">公開日時
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+      </button>
+  </div>
+  <p role="status">読み込み中…</p>
+  <section aria-label="記事一覧"></section>
+  <footer>日本時間で朝5時を区切りに、今日と昨日の投稿に「新着」を表示します。日時は記事の公開日時です。</footer>
 </main>
 </body></html>

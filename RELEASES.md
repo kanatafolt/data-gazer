@@ -34,7 +34,7 @@
 
 [記事収集](gazer/release_sync.py) は既存の data-gazer-official 内の独立テーブル release_shelves を初回書き込み時に作成する。ゲームごとに1行、items に記事URL、見出し、公開日、画像URL、カテゴリを JSON 配列で保存し、checked_at に取得日時を記録する。一覧に現れた同じ URL は上書きし、一覧から外れた分を含めて公開日の新しい順に各300件まで保持する。短い一覧は投稿集中時や長期停止時に取りこぼしがあり得る。取得エラー時はそのゲームの旧データを維持し、他ゲームは反映してジョブを失敗にする。
 
-Worker で追加した読み取り専用の /releases.json は専用テーブルだけを読む。動画のデータや収集処理には依存しない。ローカルでの確認には Python 3.12 を使用する。
+Worker で追加した読み取り専用の /releases.json は記事の専用テーブルを読み、Reel Shelf と共通のゲームアイコンと表示順を公開中のチャンネルから参照する。チャンネルがなくても記事は表示できる。HoYoLAB へのリンクには表示時に lang=ja-jp を指定する。ローカルでの確認には Python 3.12 を使用する。
 
 ~~~sh
 python -m unittest test_releases

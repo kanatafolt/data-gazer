@@ -182,8 +182,10 @@ async function serve(request, db) {
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
   if (path === '/releases.json') {
-    const {results} = await db.prepare('SELECT game, items, checked_at FROM release_shelves').all()
-    return reply(JSON.stringify(results.map(row => ({...row, items:JSON.parse(row.items)}))))
+    const {results} = await db.prepare(`SELECT s.game, s.items, s.checked_at, c.meta->>'icon' AS icon
+      FROM release_shelves s LEFT JOIN channels c ON c.game=s.game AND c.${active}
+      ORDER BY c.position IS NULL,c.position,s.game`).all()
+    return reply(JSON.stringify(results.map(row => ({...row, icon:row.icon || undefined, items:JSON.parse(row.items)}))))
   }
   if (path.startsWith('/guides/')) return guides(request,db,path.slice(7))
   if (path === '/versions.json') {

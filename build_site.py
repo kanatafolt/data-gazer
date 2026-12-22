@@ -42,7 +42,7 @@ def build_releases(output, endpoint):
         target.mkdir()
         html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)
         html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
-        for asset in ("../app.js", "../style.css", "../../menu.css", "../../menu.js"):
+        for asset in ("../app.js", "../../reel-shelf/style.css", "../style.css", "../../menu.css", "../../menu.js"):
             digest = hashlib.sha256((target / asset).read_bytes()).hexdigest()[:16]
             html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
         (target / "index.html").write_text(html)

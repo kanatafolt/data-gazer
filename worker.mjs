@@ -120,7 +120,44 @@ async function schedules(db) {
   return {sha:state.results[0].revision, items:rows.results.map(({id,item,added})=>({...JSON.parse(item),id,added}))}
 }
 
+// Validate the final set before writing. All three statements share a D1 transaction.
+async function batchSchedules(db,sha,changes) {
+  if (typeof sha!=='string' || !Array.isArray(changes) || !changes.length) return reply(null,400)
+  const current=await schedules(db)
+  if (current.sha!==sha) return reply(null,409)
+  const remaining=new Map(current.items.map(r=>[r.id,r]))
+  const edits=[], removals=[], additions=[]
+  for (const change of changes) {
+    const {id,item}=change || {}
+    if (id!==null && !remaining.delete(id)) return reply(null,400)
+    if (item===null && id!==null) {
+      removals.push(id)
+      continue
+    }
+    if (!valid(item,games) || !Object.keys(item).every(k=>properties.includes(k))) return reply(null,400)
+    if (id===null) additions.push(item)
+    else edits.push({id,item})
+  }
+  const seen=new Set([...remaining.values()].map(signature))
+  for (const r of [...edits.map(e=>e.item),...additions]) {
+    if (seen.has(signature(r))) return reply(null,422)
+    seen.add(signature(r))
+  }
+  const revision=crypto.randomUUID()
+  const [state]=await db.batch([
+    db.prepare('UPDATE schedule_state SET revision=?, additions=? WHERE id=1 AND revision=? RETURNING revision')
+      .bind(revision,additions.length?JSON.stringify(additions):null,sha),
+    db.prepare(`UPDATE schedules SET item=j.value->'item' FROM json_each(?) AS j
+      WHERE schedules.id=j.value->>'id' AND (SELECT revision FROM schedule_state WHERE id=1)=?`)
+      .bind(JSON.stringify(edits),revision),
+    db.prepare(`DELETE FROM schedules WHERE id IN (SELECT value FROM json_each(?))
+      AND (SELECT revision FROM schedule_state WHERE id=1)=?`).bind(JSON.stringify(removals),revision)
+  ])
+  return state.results.length ? schedules(db) : reply(null,409)
+}
+
 async function saveSchedules(db,sha,data) {
+  if (data?.action==='batch') return batchSchedules(db,sha,data.changes)
   const {action,id,items}=data || {}
   if (typeof sha!=='string' || !['add','edit','delete'].includes(action) ||
       !Array.isArray(items) || !items.every(r=>valid(r,games) && Object.keys(r).every(k=>properties.includes(k))))

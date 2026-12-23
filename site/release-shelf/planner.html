@@ -17,6 +17,10 @@
   <div class="controls"><button aria-label="前の週">‹</button><div id="weeks"></div><button aria-label="次の週">›</button></div>
   <button id="today">今日</button>
 </div>
+<div id="batch" hidden>
+  <div><span id="dirty-count"></span><span id="batch-note" role="status"></span></div>
+  <button id="discard">変更を破棄</button><button id="commit" class="primary">まとめて保存</button>
+</div>
 <div id="results"></div>
 <div id="files"><span>予定とクリア状況は公開されています。変更には管理者の編集キーが必要です。</span>
 <button id="forget" hidden>編集セッションを解除</button></div>

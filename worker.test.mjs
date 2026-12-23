@@ -207,3 +207,31 @@ test('public schedule, authenticated mutation, atomic import, session and stale 
   db.prepare("UPDATE schedule_state SET additions=? WHERE revision='initial'").run(JSON.stringify(seed))
   assert.equal((await get()).items.length,33)
 })
+
+test('schedule batch validates all rows and commits edits, deletions and additions together',async()=>{
+  const {db,env}=setup()
+  const url='https://example.org/schedules.json'
+  const get=()=>worker.fetch(new Request(url),env).then(r=>r.json())
+  const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
+  const seed=JSON.parse(readFileSync('shared/schedule-initial.json')).slice(0,3)
+  db.prepare('UPDATE schedule_state SET additions=?').run(JSON.stringify(seed))
+  const initial=await get()
+  const put=(changes,token=key)=>worker.fetch(new Request(url,{
+    method:'PUT',headers:{Authorization:'Bearer '+token},
+    body:JSON.stringify({sha:initial.sha,data:{action:'batch',changes}})
+  }),env)
+  const first={id:1,item:{...seed[0],cleared:true}}
+  const edits=[first,{id:2,item:{...seed[1],title:'更新'}},{id:3,item:null},{id:null,item:{...seed[2],title:'追加'}}]
+  assert.equal((await put(edits,'')).status,403)
+  for (const bad of [first,{id:42,item:null},{id:2,item:{...seed[1],start:'2027-02-31'}}])
+    assert.equal((await put([first,bad])).status,400)
+  assert.equal((await put([first,{id:null,item:seed[0]}])).status,422)
+  assert.deepEqual(await get(),initial)
+  const saved=await (await put(edits)).json()
+  assert.deepEqual(saved.items.map(r=>r.id),[4,2,1])
+  assert.equal(saved.items[2].cleared,true)
+  assert.equal(saved.items[1].title,'更新')
+  assert.equal(saved.items[0].title,'追加')
+  assert.equal((await put([{id:1,item:null}])).status,409)
+  assert.deepEqual(await get(),saved)
+})

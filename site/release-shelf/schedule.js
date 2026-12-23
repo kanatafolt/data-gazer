@@ -68,7 +68,7 @@ function install(data) {
   render()
 }
 async function read(manual=false) {
-  if (reading || saving || $('dialog[open]')) return
+  if (changes.size || reading || saving || $('dialog[open]')) return
   const previous=snapshot
   reading=true
   $('#sync').disabled=true
@@ -76,7 +76,7 @@ async function read(manual=false) {
     const res=await fetch(api)
     if (!res.ok) throw Error()
     const data=await res.json()
-    if (previous!==snapshot || saving || $('dialog[open]')) return
+    if (changes.size || previous!==snapshot || saving || $('dialog[open]')) return
     if (snapshot!==data.sha) {
       install(data)
       $('#sync-note').textContent=manual?'更新しました':''
@@ -93,6 +93,11 @@ function clean(r) {
 async function save(action,items,id) {
   if (saving || !snapshot) return false
   saving=true
+  const batch=action==='batch'
+  if (batch) {
+    $('main').inert=true
+    batchStatus('保存中…')
+  }
   const base=snapshot
   const modal=dialog.open ? dialog : preview.open ? preview : null
   if (modal) modal.inert=true
@@ -103,14 +108,15 @@ async function save(action,items,id) {
     $('#sync-note').textContent='保存中…'
     const res=await fetch(api,{
       method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-      body:JSON.stringify({sha:base,data:{action,items:items.map(clean),id},remember})
+      body:JSON.stringify({sha:base,data:batch?{action,changes:items}:{action,items:items.map(clean),id},remember})
     })
     if (!res.ok) {
       if (res.status===403 && session()===token) localStorage.removeItem(sessionKey)
       const error={403:'編集キーが無効か、編集セッションが期限切れです。',
         409:'他の端末で更新されました。画面を閉じて「更新」で最新の内容をご確認ください。',
         413:'一度に登録する件数を減らしてください。',422:'登録済みの予定と重複しています。'}
-      alert(error[res.status] || '保存できませんでした。入力内容をご確認ください。')
+      const report=batch?batchStatus:alert
+      report(error[res.status] || '保存できませんでした。入力内容をご確認ください。')
       $('#sync-note').textContent='保存できませんでした'
       return false
     }
@@ -118,15 +124,22 @@ async function save(action,items,id) {
     if (remember && saved.session) {
       try { localStorage.setItem(sessionKey,JSON.stringify(saved.session)) } catch {}
     }
+    if (batch) changes.clear()
     install(saved)
     $('#sync-note').textContent='保存しました'
     return true
   } catch {
     $('#sync-note').textContent='通信エラー'
-    alert('保存結果を確認できません。「更新」で公開内容をご確認ください。')
+    const report=batch?batchStatus:alert
+    report('保存結果を確認できません。「更新」で公開内容をご確認ください。')
     return false
   } finally {
     saving=false
+    if (batch) {
+      $('main').inert=false
+      const note=$('#batch-note').textContent
+      batchStatus(note==='保存中…'?'':note)
+    }
     if (modal) modal.inert=false
   }
 }
@@ -374,6 +387,7 @@ function render() {
   visible=records.filter(r=>(progress==='すべて' || r.cleared===(progress==='クリア済み')) &&
     (!game || game===r.game) && (!kind || kind===r.kind) &&
     (!account || account===r.account) && words.every(w=>norm([games[r.game],info(r),r.title].join(' ')).includes(w)))
+  if (manage) visible.unshift(...[...changes.values()].filter(r=>r.id<0).reverse())
   const order=r=>r.start || r.end || 'z'
   if (!manage) visible.sort((a,b)=>accounts.indexOf(a.account)-accounts.indexOf(b.account) || order(a).localeCompare(order(b)))
   $('#count').textContent=visible.length+' 件'
@@ -381,6 +395,8 @@ function render() {
   $('#manage').setAttribute('aria-pressed',manage)
   $('#timeline').setAttribute('aria-pressed',chart)
   $('#dates').hidden=!chart
+  $('#add').textContent=manage?'＋ 行を追加':'＋ 予定を登録'
+  batchStatus()
   $('#forget').hidden=!session()
   $('.shelf-tabs a').search=game?'?game='+game:''
   const state=new URLSearchParams()
@@ -457,43 +473,213 @@ $('#remove').onclick=async()=>{
   if (confirm('「'+editing.title+'」を削除しますか？') && await save('delete',[],editing.id)) dialog.close()
 }
 $('#close').onclick=()=>dialog.close()
-$('#add').onclick=()=>edit()
+$('#add').onclick=()=>manage?addRow():edit()
+// Keep published rows immutable so filters and refreshes never replace a draft.
+const changes=new Map()
+let nextId=-1
+function warnExit(e) {
+  e.preventDefault()
+  e.returnValue=true
+}
+function batchStatus(message='') {
+  const count=changes.size
+  const deleted=[...changes.values()].filter(r=>r.removed).length
+  const hidden=count-visible.filter(r=>changes.has(r.id)).length
+  $('#batch').hidden=!manage
+  $('#dirty-count').textContent=count?'未保存 '+count+' 件'+(deleted?'（削除 '+deleted+' 件）':'')+(hidden>0?' ・ 表示外 '+hidden+' 件':''):'各項目を直接編集できます'
+  $('#batch-note').textContent=message
+  $('#discard').disabled=$('#commit').disabled=!count || saving
+  if (count) window.addEventListener('beforeunload',warnExit)
+  else window.removeEventListener('beforeunload',warnExit)
+}
+function discard() {
+  if (saving || (changes.size && !confirm('未保存の変更をすべて破棄しますか？'))) return false
+  changes.clear()
+  batchStatus()
+  return true
+}
+function stage(rows) {
+  for (const item of rows) {
+    const id=nextId--
+    changes.set(id,{...item,id})
+  }
+  render()
+  $('#results .grid-scroll').scrollTop=0
+}
+function addRow() {
+  const previous=changes.get(nextId+1)
+  const title=game || previous?.game || Object.keys(games)[0]
+  stage([{game:title,account:title===star?(account || previous?.account || accounts[0]):'',
+    kind:kind || previous?.kind || kinds[0],title:'',sub:'',start:previous?.start ?? iso(today),
+    end:previous?.end ?? '',term:terms[0],forecast:false,cleared:false}])
+  $('#results [name=title]').focus()
+}
+function reason(r) {
+  if (r.removed) return ''
+  if (r.badDate) return '日付を確認してください'
+  if (valid(r,games)) return ''
+  return r.title.trim()?'日付を確認してください':'名前を入力してください'
+}
+function inlineRow(row,base) {
+  const r={...(changes.get(base.id) || base)}
+  const added=row.insertCell()
+  added.append(el('div',r.id<0?'新規':iso(Math.floor((r.added+32400)/86400))))
+  const note=el('small')
+  added.append(note)
+  const controls=[]
+  function field(key,label,values) {
+    const node=el(values?'select':'input')
+    node.name=key
+    node.setAttribute('aria-label',label)
+    if (values) {
+      for (const v of values) node.append(new Option(key==='game'?games[v]:v,v))
+    } else if (key==='start' || key==='end') {
+      node.type='date'
+      node.min='0001-01-01'
+      node.max='9999-12-31'
+    } else {
+      node.placeholder=label
+      node.maxLength=key==='title'?150:80
+    }
+    node.value=r[key]
+    node.oninput=()=>{
+      r[key]=node.value
+      if (node.type==='date') {
+        r[key+'Invalid']=!node.validity.valid
+        r.badDate=r.startInvalid || r.endInvalid
+      }
+      if (key==='game') {
+        r.account=r.game===star?(base.account || accounts[0]):''
+        owner.value=r.account
+        owner.hidden=r.game!==star
+        icon.replaceWith(icon=badge(r.game))
+      }
+      update()
+    }
+    controls.push(node)
+    return node
+  }
+  function toggle(key,on,off) {
+    const b=button('',()=>{ r[key]=!r[key]; sync(); update() })
+    function sync() {
+      b.textContent=r[key]?on:off
+      b.setAttribute('aria-pressed',r[key])
+    }
+    sync()
+    controls.push(b)
+    return b
+  }
+  const gameCell=row.insertCell()
+  const gameBox=el('div','','pair-line')
+  let icon=badge(r.game)
+  gameBox.append(icon,field('game','ゲーム',Object.keys(games)))
+  const owner=field('account','アカウント',accounts)
+  owner.hidden=r.game!==star
+  const classBox=el('div','','pair-line')
+  classBox.append(field('kind','カテゴリ',kinds),owner)
+  gameCell.append(gameBox,classBox)
+  const name=row.insertCell()
+  name.append(field('sub','サブカテゴリ'),field('title','スケジュール名'))
+  const period=row.insertCell()
+  for (const [key,label] of [['start','開始'],['end','終了']]) {
+    const line=el('div','','pair-line')
+    line.append(el('span',label),field(key,label+'日'))
+    period.append(line)
+  }
+  const state=row.insertCell()
+  const flags=el('div','','pair-line')
+  flags.append(field('term','期間区分',terms),toggle('forecast','予想','通常'))
+  state.append(flags,toggle('cleared','クリア済み','未クリア'))
+  const actions=row.insertCell()
+  const undo=button('元に戻す',()=>{
+    changes.delete(r.id)
+    render()
+  })
+  const remove=button('',()=>{
+    if (r.id<0) {
+      changes.delete(r.id)
+      render()
+    } else {
+      r.removed=!r.removed
+      update()
+    }
+  })
+  actions.append(undo,remove)
+  function update(initial=false) {
+    const dirty=r.id<0 || r.removed || r.badDate || properties.some(k=>r[k]!==base[k])
+    if (dirty) changes.set(r.id,r)
+    else changes.delete(r.id)
+    row.classList.toggle('changed',!!dirty)
+    row.classList.toggle('removed',!!r.removed)
+    note.textContent=r.removed?'削除予定':reason(r) || (dirty?'未保存':'')
+    undo.disabled=!dirty || r.id<0
+    remove.textContent=r.removed?'削除を取消':r.id<0?'取り消す':'削除'
+    for (const node of controls) node.disabled=!!r.removed
+    if (!initial) batchStatus()
+  }
+  update(true)
+}
+$('#discard').onclick=()=>{if (discard()) render()}
+$('#commit').onclick=async()=>{
+  if (saving || !changes.size) return
+  const payload=[]
+  const seen=new Set(records.filter(r=>!changes.has(r.id)).map(signature))
+  for (const r of changes.values()) {
+    const error=reason(r)
+    if (error) {
+      batchStatus(games[r.game]+' '+(r.title || '新規予定')+'　'+error)
+      return
+    }
+    if (!r.removed) {
+      if (seen.has(signature(r))) {
+        batchStatus(games[r.game]+'「'+r.title+'」が重複しています。')
+        return
+      }
+      seen.add(signature(r))
+    }
+    payload.push({id:r.id<0?null:r.id,item:r.removed?null:clean(r)})
+  }
+  await save('batch',payload)
+}
+
 function table(rows,preview=false) {
   const box=el('div','','grid-scroll')
-  const grid=el('table')
+  const grid=el('table', '', preview?'':'editable')
   const head=grid.createTHead().insertRow()
   for (const title of [preview?'行':'追加日 ↓','ゲーム','予定','期間','クリア状況','操作'])
     head.append(el('th',title))
   const body=grid.createTBody()
   for (const [i,r] of rows.entries()) {
     const row=body.insertRow()
-    row.insertCell().textContent=preview?i+1:iso(Math.floor((r.added+32400)/86400))
+    if (!preview) { inlineRow(row,r); continue }
+    row.insertCell().textContent=i+1
     const gameCell=el('div','','line')
     gameCell.append(badge(r.game),games[r.game])
     row.insertCell().append(gameCell)
     const name=row.insertCell()
     name.append(el('small',info(r)),el('div',r.title))
     row.insertCell().textContent=dates(r)
-    const toggle=button(r.cleared?'クリア済み':'未クリア',async()=>{
-      if (preview) {
-        r.cleared=!r.cleared
-        review()
-      } else if (confirm('「'+r.title+'」を'+(r.cleared?'未クリア':'クリア済み')+'に変更して公開しますか？'))
-        await save('edit',[{...r,cleared:!r.cleared}],r.id)
+    const toggle=button(r.cleared?'クリア済み':'未クリア',()=>{
+      r.cleared=!r.cleared
+      review()
     })
     toggle.setAttribute('aria-pressed',r.cleared)
     row.insertCell().append(toggle)
     const actions=row.insertCell()
     actions.append(button('編集',()=>edit(r)))
-    if (preview) actions.append(button('除外',()=>{pending.splice(i,1);review()}))
+    actions.append(button('除外',()=>{pending.splice(i,1);review()}))
   }
   box.append(grid)
   return box
 }
 const preview=$('#review')
 let pending=[], skipped=0
+function importSignatures() {
+  return new Set([...records.filter(r=>!changes.has(r.id)),...changes.values()]
+    .filter(r=>!r.removed).map(signature))
+}
 function review() {
-  const seen=new Set(records.map(signature))
+  const seen=importSignatures()
   let duplicates=0
   const grid=table(pending,true)
   pending.forEach((r,i)=>{
@@ -509,6 +695,7 @@ function review() {
   const x=old?.scrollLeft || 0, y=old?.scrollTop || 0
   $('#preview').replaceChildren(grid)
   $('#preview-count').textContent=pending.length+' 件'
+  $('#publish').textContent=manage?'管理表に追加':'まとめて公開'
   $('#publish').disabled=!pending.length || !!duplicates
   if (!preview.open) preview.showModal()
   grid.scrollLeft=x
@@ -518,7 +705,7 @@ function prepare(raw) {
   try {
     const list=JSON.parse(raw)
     if (!Array.isArray(list)) throw Error()
-    const seen=new Set(records.map(signature))
+    const seen=importSignatures()
     pending=[]
     for (const [i,item] of list.entries()) {
       const r={cleared:false,...item}
@@ -536,6 +723,7 @@ function prepare(raw) {
 for (const modal of [dialog,preview]) modal.oncancel=e=>{ if (saving) e.preventDefault() }
 $('#cancel-review').onclick=()=>preview.close()
 $('#publish').onclick=async()=>{
+  if (manage) { preview.close(); stage(pending); return }
   if (await save('add',pending)) preview.close()
 }
 const file=$('input[type=file]')
@@ -551,15 +739,26 @@ try {
 } catch {}
 
 for (const tab of ['summary','timeline','manage']) {
-  $('#'+tab).onclick=()=>{chart=tab==='timeline';manage=tab==='manage';render()}
+  $('#'+tab).onclick=()=>{
+    if (manage && tab!=='manage' && !discard()) return
+    chart=tab==='timeline'
+    manage=tab==='manage'
+    render()
+  }
 }
 choices('#progress',['未クリア','クリア済み','すべて'],progress,v=>{progress=v;render()})
 search.oninput=render
-$('#sync').onclick=()=>read(true)
+$('#sync').onclick=()=>{
+  if (changes.size) {
+    if (!discard()) return
+    render()
+  }
+  read(true)
+}
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) read()})
 window.addEventListener('pageshow',e=>{if (e.persisted) read()})
 setInterval(()=>{
-  if (today!==now()) { today=now(); render() }
+  if (!changes.size && today!==now()) { today=now(); render() }
   if (!document.hidden) read()
 },60000)
 filters()
@@ -568,5 +767,5 @@ read()
 fetch($('meta[name=api]').content).then(r=>r.json()).then(list=>{
   icons=new Map(list.map(r=>[r.game,r.icon]))
   filters()
-  render()
+  if (!changes.size) render()
 }).catch(()=>{}) // The planner remains usable offline with text badges.

@@ -188,11 +188,13 @@ class Storage(unittest.TestCase):
             shelf = out / "release-shelf"
             self.assertIn("Release Shelf に戻る", (shelf / "privacy.html").read_text())
             self.assertIn("kind=patch", (shelf / "updates/index.html").read_text())
-            for folder in ("all", "schedule"):
+            self.assertFalse((shelf / "schedule.js").exists())
+            self.assertIn("../versions/", (shelf / "schedule/index.html").read_text())
+            for folder in ("all", "versions"):
                 html = (out / "release-shelf" / folder / "index.html").read_text()
-                self.assertIn("/icons.json" if folder == "schedule" else "/releases.json", html)
+                self.assertIn("/releases.json", html)
                 self.assertIn('href="../privacy.html"', html)
-                self.assertIn('スケジュール', html)
+                self.assertIn('バージョン情報', html)
                 self.assertNotIn('href="../updates/"', html)
                 self.assertNotIn("WORKER_URL", html)
                 self.assertNotIn("editor.js", html)

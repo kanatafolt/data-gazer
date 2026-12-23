@@ -28,7 +28,7 @@
 
 ## Release Shelf
 
-[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) ・ [スケジュール](https://kanatafolt.github.io/data-gazer/release-shelf/schedule/)
+[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) ・ [バージョン情報](https://kanatafolt.github.io/data-gazer/release-shelf/versions/)
 
 [分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文からの開催情報の抽出、開催期間の推定、AI、X API は利用しない。
 
@@ -52,14 +52,8 @@ python -m gazer.release_sync
 
 [導入直前のタグ](https://github.com/kanatafolt/data-gazer/tree/checkpoint/pre-release-shelf-cfdf017) を参照。停止のみの場合は Sync official releases を無効化する。導入を取り消す場合は PR #1 のマージコミットを main 上で git revert -m 1 し、通常のデプロイで Pages と Worker を戻す。以降の変更は保持する。専用テーブルは旧版から参照されず、動画テーブルを巻き戻す必要はない。
 
-## 公開スケジュール
+## バージョン情報
 
-[ChatGPT 向けの抽出手順](docs/schedule-import.md) と [JSON Schema](docs/schedule-import.schema.json) はリポジトリ内の資料。Pages には含めない。記事収集から予定を自動登録する処理はない。
+[バージョン別の記録](shared/versions.json) にゲームID、更新日（日本時間）、番号、名称、公式記事URL、概要を保存する。番号を公表していない場合は空文字にする。公式記事の本文を確認したらこのファイルに追記する。記事一覧の保持件数から外れた後も記録は残る。
 
-予定とクリア状況は D1 の schedules に保存する。GET /schedules.json は全員に公開し、PUT は Reel Shelf と共通の編集キーまたは有効なセッションで認証する。更新時の版が一致しなければ書き込まない。shared/schedule-initial.json は初回のみ使用する。以降の追加・変更・削除は管理画面で行う。
-
-まとめ・期間表・管理表は未クリアが初期表示。日本時間で月曜始まり。今週には今日を含む。期間表の第1週は1日を含む週。スターレイルのみアカウントを区別する。プレイ可能な一覧は開始・終了日を含み、片方だけ指定したときはその境界だけを使う。日付なしは恒常・長期を掲載し、予想と予告番組は除く。
-
-公開データはページを開いたとき、タブ復帰時、表示中は1分ごと、および更新ボタンで確認する。編集ダイアログを開いている間は自動更新を停止する。旧版のブラウザ内データは確認画面から任意で取り込める。旧形式の cleared 省略時は false。クリア状況以外が同じ項目を再登録しても、既存の記録は変えない。
-
-管理表の変更は「まとめて保存」までメモリ内に保持する。検索・絞り込み中に隠れた行、削除予定の行、管理表から取り込んだ JSON の行も一括保存の対象。行の追加日は保存時に自動設定する。編集中は自動更新を止め、ページ離脱時はブラウザの警告を使用する。保存時は D1 のトランザクションで版の照合と追加・変更・削除をまとめて実行する。
+[週の計算と見出しの判定](shared/weeks.mjs) は月曜から日曜を1週とする。収集済みの見出しから特定できる新しい更新は、記事公開週を仮の更新週として「推定」と表示する。本文で確認した記録を優先する。最新の更新週から6週間隔で3回先まで、各更新週から2週間前に予告番組を予想する。実際の配信実績とは区別する。新しい更新が入るたびに予想を引き直す。該当する記事や基準週のないゲームの予想は表示しない。

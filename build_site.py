@@ -35,26 +35,31 @@ def build_releases(output, endpoint):
     template = (shelf / "index.html").read_text().replace("<!-- site-menu -->", menu)
     template = template.replace("WORKER_URL", endpoint)
     games = (ROOT / "shared/games.json").read_text()
-    for folder, title in (("all", "公式記事"), ("schedule", "スケジュール")):
-        schedule = folder == "schedule"
-        app = shelf / ("schedule.js" if schedule else "app.js")
-        model = (ROOT / "shared/schedule.mjs").read_text().split("export {")[0] if schedule else ""
-        app.write_text(f"const games = {games};\n" + model + app.read_text())
-        content = shelf / ("planner.html" if schedule else "articles.html")
+    common = shelf / "common.js"
+    helpers = common.read_text()
+    common.unlink()
+    for folder, title in (("all", "公式記事"), ("versions", "バージョン情報")):
+        versions = folder == "versions"
+        app = shelf / ("versions.js" if versions else "app.js")
+        model = ""
+        if versions:
+            records = (ROOT / "shared/versions.json").read_text()
+            weeks = (ROOT / "shared/weeks.mjs").read_text().split("export {")[0]
+            model = f"const records = {records};\n{weeks}\n"
+        app.write_text(f"const games = {games};\n" + helpers + model + app.read_text())
+        content = shelf / ("weeks.html" if versions else "articles.html")
         target = shelf / folder
         target.mkdir()
         html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)
         html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
         html = html.replace("<!-- content -->", content.read_text())
         content.unlink()
-        if schedule:
-            html = (html.replace("../app.js", "../schedule.js")
-                    .replace("/releases.json", "/icons.json")
-                    .replace("見出し・ゲーム名", "予定・ゲーム名")
-                    .replace("公開データの更新を確認", "保存した予定を再読み込み")
-                    .replace('<script defer src="../schedule.js">',
-                             '<link rel="stylesheet" href="../schedule.css">\n<script defer src="../schedule.js">'))
-        for asset in (f"../{app.name}", "../schedule.css", "../../reel-shelf/style.css", "../style.css", "../../menu.css", "../../menu.js"):
+        if versions:
+            html = (html.replace("../app.js", "../versions.js")
+                    .replace("見出し・ゲーム名", "バージョン・ゲーム名")
+                    .replace('<script defer src="../versions.js">',
+                             '<link rel="stylesheet" href="../versions.css">\n<script defer src="../versions.js">'))
+        for asset in (f"../{app.name}", "../versions.css", "../../reel-shelf/style.css", "../style.css", "../../menu.css", "../../menu.js"):
             digest = hashlib.sha256((target / asset).read_bytes()).hexdigest()[:16]
             html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
         (target / "index.html").write_text(html)

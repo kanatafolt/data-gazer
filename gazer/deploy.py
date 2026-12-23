@@ -16,8 +16,6 @@ def main():
             db.query(sql)
             sql = ""
     assert not sql.strip()
-    db.query("""UPDATE schedule_state SET revision=lower(hex(randomblob(16))), additions=?
-                WHERE id=1 AND revision='initial'""", Path("shared/schedule-initial.json").read_text())
     initialize(db)
     print("D1 ready")
     try:
@@ -39,15 +37,7 @@ def main():
         (
             'name="worker.mjs"; filename="worker.mjs"',
             "application/javascript+module",
-            Path("worker.mjs").read_text().replace(
-                "import games from './shared/games.json' with {type:'json'}",
-                "const games = " + Path("shared/games.json").read_text() + ";",
-            ),
-        ),
-        (
-            'name="shared/schedule.mjs"; filename="shared/schedule.mjs"',
-            "application/javascript+module",
-            Path("shared/schedule.mjs").read_text(),
+            Path("worker.mjs").read_text(),
         ),
     ]:
         body += f"--{boundary}\r\nContent-Disposition: form-data; {field}\r\nContent-Type: {mime}\r\n\r\n{data}\r\n"

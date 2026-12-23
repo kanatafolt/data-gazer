@@ -14,7 +14,6 @@ test('D1 read, authenticated edit, stale revision and independent expiration', a
     db.prepare("INSERT INTO blocks VALUES(?,'feed',0,?)").run('game'+i,'[{"id":"example"}]')
   }
   const get = async path => (await worker.fetch(new Request('https://example.org/'+path+'.json'),env)).json()
-  assert.deepEqual(await get('icons'),[{game:'game0',icon:null},{game:'game1',icon:null}])
   const {catalog:sha} = await get('versions')
   const conditional = (path, tag) => worker.fetch(new Request('https://example.org/'+path+'.json',
     {headers:tag ? {'If-None-Match':tag} : {}}),env)
@@ -172,66 +171,4 @@ test('release metadata is read-only and independent of video storage', async () 
   await worker.scheduled({},env)
   assert.deepEqual(await (await get()).json(),[{game:'nte',items:[{title:'News'}],checked_at:'today'}])
   assert.equal((await worker.fetch(new Request(url,{method:'PUT'}),env)).status,405)
-})
-
-test('public schedule, authenticated mutation, atomic import, session and stale client',async()=>{
-  const {db,env}=setup()
-  const url='https://example.org/schedules.json'
-  const get=()=>worker.fetch(new Request(url),env).then(r=>r.json())
-  const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
-  const put=(token,sha,action,items,id)=>worker.fetch(new Request(url,{
-    method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({sha,data:{action,items,id},remember:true})
-  }),env)
-  const seed=JSON.parse(readFileSync('shared/schedule-initial.json'))
-  const {sha}=await get()
-  assert.equal((await put('',sha,'add',seed)).status,403)
-  assert.equal((await put(key,sha,'add',[seed[0],{...seed[1],cleared:'false'}])).status,400)
-  assert.equal((await get()).items.length,0)
-  const first=await (await put(key,sha,'add',seed)).json()
-  assert.equal(first.items.length,34)
-  const {id,added,...item}=first.items[0]
-  assert.ok(added)
-  assert.equal(item.cleared,false)
-  const token=first.session.token
-  assert.equal((await put(key,sha,'delete',[],id)).status,409)
-  const edited=await (await put(token,first.sha,'edit',[{...item,cleared:true}],id)).json()
-  const second=await get()
-  assert.deepEqual(second,edited)
-  assert.equal(second.items[0].cleared,true)
-  assert.equal(second.items[0].added,added)
-  assert.equal((await put(key,second.sha,'add',[item])).status,422)
-  assert.equal((await put(token,first.sha,'edit',[item],id)).status,409)
-  assert.equal((await get()).items[0].cleared,true)
-  assert.equal((await put(key,second.sha,'delete',[],id)).status,200)
-  db.exec(readFileSync('schema.sql','utf8'))
-  db.prepare("UPDATE schedule_state SET additions=? WHERE revision='initial'").run(JSON.stringify(seed))
-  assert.equal((await get()).items.length,33)
-})
-
-test('schedule batch validates all rows and commits edits, deletions and additions together',async()=>{
-  const {db,env}=setup()
-  const url='https://example.org/schedules.json'
-  const get=()=>worker.fetch(new Request(url),env).then(r=>r.json())
-  const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
-  const seed=JSON.parse(readFileSync('shared/schedule-initial.json')).slice(0,3)
-  db.prepare('UPDATE schedule_state SET additions=?').run(JSON.stringify(seed))
-  const initial=await get()
-  const put=(changes,token=key)=>worker.fetch(new Request(url,{
-    method:'PUT',headers:{Authorization:'Bearer '+token},
-    body:JSON.stringify({sha:initial.sha,data:{action:'batch',changes}})
-  }),env)
-  const first={id:1,item:{...seed[0],cleared:true}}
-  const edits=[first,{id:2,item:{...seed[1],title:'更新'}},{id:3,item:null},{id:null,item:{...seed[2],title:'追加'}}]
-  assert.equal((await put(edits,'')).status,403)
-  for (const bad of [first,{id:42,item:null},{id:2,item:{...seed[1],start:'2027-02-31'}}])
-    assert.equal((await put([first,bad])).status,400)
-  assert.equal((await put([first,{id:null,item:seed[0]}])).status,422)
-  assert.deepEqual(await get(),initial)
-  const saved=await (await put(edits)).json()
-  assert.deepEqual(saved.items.map(r=>r.id),[4,2,1])
-  assert.equal(saved.items[2].cleared,true)
-  assert.equal(saved.items[1].title,'更新')
-  assert.equal(saved.items[0].title,'追加')
-  assert.equal((await put([{id:1,item:null}])).status,409)
-  assert.deepEqual(await get(),saved)
 })

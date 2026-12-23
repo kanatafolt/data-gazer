@@ -1,6 +1,4 @@
 const $ = selector => document.querySelector(selector)
-const page = document.body.dataset.page
-const calendar = page === 'calendar'
 const categories = {
   patch:'バージョン更新', gacha:'ガチャ', event:'イベント',
   maintenance:'メンテナンス', update:'その他の更新', other:'お知らせ'
@@ -15,22 +13,21 @@ const order = $('#date-order')
 const today = () => new Date(Date.now()+9*3600000).toISOString().slice(0,10)
 const normalize = s => s.normalize('NFKC').toLowerCase().trim()
 let feed = [], rows = [], signature, lastCheck = 0, noteTimer
-let game, mode, kind, oldest, month, listView = false
+let game, mode, kind, oldest, listView = false
 
 function readState() {
   const query = new URLSearchParams(location.search)
   game = Object.hasOwn(games,query.get('game')) ? query.get('game') : ''
   kind = Object.hasOwn(categories,query.get('kind')) ? query.get('kind') : ''
-  mode = calendar ? 'latest' : query.get('mode')==='games' ? 'games' :
-    page==='all' && query.get('mode')==='categories' ? 'categories' : 'latest'
-  month = /^\d{4}-(0[1-9]|1[012])$/.test(query.get('month')) ? query.get('month') : today().slice(0,7)
+  mode = query.get('mode')==='games' ? 'games' :
+    query.get('mode')==='categories' ? 'categories' : 'latest'
   oldest = query.get('order')==='old'
   search.value = query.get('q') || ''
 }
 
 function params(changes={}) {
   const values = {game,mode:mode==='latest'?'':mode,kind,
-    order:oldest?'old':'',q:search.value,month:calendar?month:'',...changes}
+    order:oldest?'old':'',q:search.value,...changes}
   const query = new URLSearchParams(Object.entries(values).filter(([,v])=>v))
   return query.size ? '?'+query : ''
 }
@@ -228,31 +225,6 @@ function collection(c,items) {
   for (const key of keys) group.append(shelf(c,items.filter(r=>r.kind===key),key))
   return group
 }
-function monthView(items) {
-  const grid = element('div','','calendar')
-  const [y,m] = month.split('-').map(Number)
-  $('#month strong').textContent = y + '年' + m + '月'
-  for (const name of '日月火水木金土') grid.append(element('b',name))
-  const days = new Date(y,m,0).getDate()
-  for (let i=1;i<=days;i++) {
-    const date = month+'-'+String(i).padStart(2,'0')
-    const cell = element('div','','day')
-    if (i===1) cell.style.gridColumnStart = new Date(y,m-1,1).getDay()+1
-    const day = element('time',String(i))
-    if (date===today()) day.setAttribute('aria-current','date')
-    cell.append(day)
-    const articles = items.filter(r=>r.published.startsWith(date))
-    if (!articles.length) cell.classList.add('empty')
-    for (const row of articles) {
-      const a = link(row)
-      a.append(element('strong',games[row.game]),element('span',row.title))
-      cell.append(a)
-    }
-    grid.append(cell)
-  }
-  return grid
-}
-
 function mark(selector,index) {
   Array.from($(selector).children).forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
 }
@@ -265,16 +237,15 @@ function render() {
   const terms = normalize(search.value).split(/\s+/)
   const items = rows.filter(r=>
     (!game || game===r.game) && (!kind || kind===r.kind) &&
-    (!calendar || r.published.startsWith(month)) &&
     terms.every(t=>normalize(games[r.game]+' '+r.title+' '+categories[r.kind]).includes(t)))
   if (oldest) items.reverse()
   for (const a of document.querySelectorAll('.shelf-tabs a')) {
-    a.search = params({mode:'',month:'',kind})
+    a.search = a.pathname.endsWith('/schedule/') ? params({mode:'',kind:'',order:'',q:''}) : params({mode:'',kind})
   }
   mark('#filters',feed.indexOf(selected)+1)
   for (const b of $('#tabs').children) b.setAttribute('aria-pressed',mode===b.dataset.mode)
   $('#count').textContent = items.length+' 件'
-  $('#views').hidden = calendar || mode!=='latest'
+  $('#views').hidden = mode!=='latest'
   mark('#views',Number(listView))
   const tabs = $('#mini-tabs')
   tabs.hidden = grouped
@@ -282,7 +253,6 @@ function render() {
   $('.back').hidden = !detail
   $('.back').href = location.pathname+params({kind:'',order:''})
   $('.series-heading').hidden = !detail
-  order.hidden = calendar
   if (detail) $('.series-heading').append(order)
   else $('.tools').insertBefore(order,$('#views'))
   const heading = $('.series-heading h2')
@@ -299,15 +269,14 @@ function render() {
   observer.disconnect()
   upcoming.disconnect()
   results.replaceChildren()
-  results.className = calendar?'month-view':grouped?'series':mode==='games'?'shelves':detail?'detail-grid':listView?'list':''
-  if (calendar) results.append(monthView(items))
-  else if (mode==='games' || grouped) {
+  results.className = grouped?'series':mode==='games'?'shelves':detail?'detail-grid':listView?'list':''
+  if (mode==='games' || grouped) {
     for (const c of feed) {
       const subset = items.filter(r=>r.game===c.game)
       if (subset.length) results.append(grouped?collection(c,subset):shelf(c,subset))
     }
   } else grid(items)
-  statusLine.textContent = !items.length?'該当する記事がありません。':calendar?'記事の公開日を日本時間で表示しています。ゲーム内の開催期間は各記事でご確認ください。':''
+  statusLine.textContent = !items.length?'該当する記事がありません。':''
 }
 
 function announce(message) {
@@ -342,21 +311,11 @@ async function load(manual=false) {
 }
 
 readState()
-$('#tabs').hidden = calendar
-$('#month').hidden = !calendar
-$('[data-mode=categories]').hidden = page!=='all'
 for (const button of $('#tabs').children) {
   button.onclick = () => navigate({mode:button.dataset.mode,kind:'',order:''})
 }
 Array.from($('#views').children).forEach((button,i)=>{
   button.onclick = () => { listView = Boolean(i); render() }
-})
-document.querySelectorAll('#month button').forEach((button,i)=>{
-  button.onclick = () => {
-    const date = new Date(month+'-01T00:00:00Z')
-    date.setUTCMonth(date.getUTCMonth()+(i?1:-1))
-    navigate({month:date.toISOString().slice(0,7)})
-  }
 })
 order.onclick = () => navigate({order:oldest?'':'old'},true)
 search.oninput = () => {

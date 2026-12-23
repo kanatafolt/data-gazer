@@ -1,0 +1,116 @@
+.primary,#editor .primary {background:var(--accent);color:white;border-radius:20px;padding:0 16px}
+.primary:hover {filter:brightness(.92)}
+.bar {flex-wrap:wrap}
+#accounts,#files,.line,#dates,#weeks,#editor fieldset>div,#terms,.controls {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#accounts button,#files button,#editor button:not(.primary),#dates button {
+ padding:0 12px;border-radius:10px;background:white;border:1px solid #dfe1ed;font-size:13px;height:36px
+}
+#accounts [aria-pressed=true],#editor button[aria-pressed=true],#dates [aria-pressed=true] {
+ color:#5438cb;background:#ece8ff;border-color:#bcafff
+}
+.overview,.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.period,.cards .entry,.track,.empty {background:white;border:1px solid #e1e3ef;border-radius:16px}
+.period {padding:16px}
+.period:first-child {border-color:#bfb4ff;box-shadow:0 5px 14px #6446e90a}
+.period h2,.group h2,.start,.end {display:flex;align-items:center;gap:10px;margin:0}
+.period h2 {font-size:18px;margin-bottom:14px}
+.period:first-child h2 {color:var(--accent)}
+.period h2 time,.start span,.end span {margin-left:auto}
+.start,.end {padding:7px 11px;font-weight:bold;border-radius:8px;font-size:13px}
+.start {color:#087467;background:#e0f6ef}
+.end {color:#ab4058;background:#ffedf0;margin-top:12px}
+.none,.empty {padding:18px;text-align:center;color:#787d92;font-size:13px}
+.entry {display:flex;text-align:left;color:inherit;height:auto;gap:10px;padding:11px 4px;line-height:1.55;width:100%;overflow-wrap:anywhere}
+.entry:hover,.cards .entry:hover {background:#f6f5ff}
+.entry+.entry {border-top:1px solid #eeeef6}
+.entry small {display:block;color:var(--tone);font-size:11px}
+.entry time {margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
+.entry .badge {width:30px;height:30px}
+.all-title {font-size:21px;margin:32px 0 18px}
+.group h2 {padding:12px 0}
+.group h2 small,#editor small,#files {color:#71758b;font-size:12px}
+.cards {gap:8px;margin-bottom:12px}
+.cards .entry {padding:12px 14px;border-radius:12px}
+.cards time {max-width:38%;text-align:right}
+#files {margin-top:24px;line-height:1.7}
+#files span {margin-right:auto}
+#files button:disabled {opacity:.5}
+#editor {width:min(710px,96vw)}
+#editor form {display:grid;gap:14px}
+#editor fieldset {padding:0;margin:0;min-width:0;border:0}
+#editor legend {margin-bottom:6px;font-weight:bold}
+#editor #titles button {display:flex;gap:5px;font-size:12px;padding:0 7px}
+#titles .badge {width:23px;height:23px;border-radius:6px;font-size:10px}
+#editor label {background:none;padding:0;width:auto;border-radius:0;color:inherit;font-weight:bold}
+#editor label:focus-within {outline:none}
+.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair label {display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
+#editor input {font-weight:normal;font-size:16px}
+#forecast input {width:18px;height:18px;accent-color:var(--accent)}
+#forecast {margin-left:auto}
+#editor #remove {color:#b33c50}
+output {margin-left:auto;color:#5941bd;font-size:13px}
+#dates {margin-bottom:12px;gap:16px}
+#dates .controls {flex-wrap:nowrap}
+#dates .controls>button:not(#month) {font:24px Arial;border-radius:50%;padding:0}
+#dates #month {width:116px}
+#dates #today {margin-left:auto;color:var(--accent)}
+.track {--label:260px;overflow:auto;max-height:74dvh;overscroll-behavior-x:contain;scrollbar-color:#b8b4d9 #f3f4f9}
+.sheet {position:relative;width:calc(var(--label) + var(--days)*var(--unit));overflow:clip}
+.axis,.lane {display:flex;align-items:stretch}
+.axis {position:sticky;top:0;z-index:4;background:white;border-bottom:1px solid #dddfea}
+.axis time {width:var(--unit);text-align:center;padding:9px 0;border-right:1px solid #eeeef6;font-weight:bold}
+.axis small {display:block;margin-top:4px}
+.axis time:nth-child(7n+7) {color:#3769b2}
+.axis time:nth-child(7n+8) {color:#ba4d62}
+.axis time[aria-current] {background:var(--accent);color:white}
+.axis span,.lane .entry,.sheet h2 {position:sticky;left:0;width:var(--label);background:white;z-index:2;padding:10px 14px;border-right:1px solid #dfe1ed}
+.axis span {display:grid;align-items:center;color:#646782}
+.sheet .group {background:#f1f2fa}
+.sheet h2 {background:#f1f2fa;font-size:14px;width:max-content;max-width:85vw;border:0}
+.sheet .badge {width:26px;height:26px}
+.lane {background:white;position:relative;border-top:1px solid #eeeef6;min-height:62px}
+.lane:before {content:"";position:absolute;inset:0 0 0 var(--label);background:
+ linear-gradient(#edeaff,#edeaff) calc(var(--today)*var(--unit)) 0 / var(--unit) 100% no-repeat,
+ repeating-linear-gradient(to left,#e9eaf2 0 1px,transparent 1px var(--unit)),
+ repeating-linear-gradient(to right,transparent 0 calc(var(--unit)*5),#f8f9fd calc(var(--unit)*5) calc(var(--unit)*7))}
+.lane .entry {display:block;font-size:13px}
+.lane time {display:block;font-weight:normal;font-size:11px}
+.lane .entry:hover {background:#f6f5ff}
+.mark {position:absolute;align-self:center;color:white;background:var(--tone);border-radius:9px;display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.mark:hover {color:white;filter:brightness(1.12)}
+.prediction {background:white;border:2px dashed currentColor;color:var(--tone)}
+.prediction:hover {color:var(--tone)}
+.undated {position:sticky;left:calc(var(--label) + 10px);align-self:center;font-size:12px;color:#6b7085;background:#eff1f7;padding:5px 9px;border-radius:6px}
+@media(max-width:960px){
+ .overview,.cards {grid-template-columns:1fr}
+ .period {padding:12px}
+}
+@media(max-width:680px){
+ .track {--label:38vw}
+ .lane .entry {padding:7px;font-size:12px}
+ .lane small,.lane time {font-size:10px}
+ #dates {gap:8px}
+ #dates .controls:nth-child(2) {order:3;width:100%;justify-content:space-between}
+ #weeks {flex:1;gap:3px}
+ #weeks button {padding:0;flex:1;font-size:11px}
+ #dates .controls>button:not(#month) {width:30px;height:30px}
+ #editor {padding:14px}
+ #editor #titles button,#editor fieldset button {font-size:11px;height:32px}
+ #editor fieldset>div {gap:4px}
+ .pair label:nth-child(-n+2) {grid-column:span 2}
+ #add {font-size:12px;padding:0 10px}
+ #count {font-size:11px;padding:5px 8px}
+ #sync-note {font-size:10px}
+ .heading {gap:6px}
+}
+#weeks button {width:auto;white-space:nowrap}
+.badge {background:#67648f}
+.track {cursor:grab}
+.track.dragging {cursor:grabbing;user-select:none}
+.lane .entry time {text-align:left}
+@media(max-width:370px){
+ #weeks button {font-size:10px}
+ #dates .controls {gap:4px}
+}
+#files:has(+ #results) {margin:0 0 16px}

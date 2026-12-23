@@ -35,14 +35,25 @@ def build_releases(output, endpoint):
     template = (shelf / "index.html").read_text().replace("<!-- site-menu -->", menu)
     template = template.replace("WORKER_URL", endpoint)
     games = (ROOT / "shared/games.json").read_text()
-    app = shelf / "app.js"
-    app.write_text(f"const games = {games};\n" + app.read_text())
-    for folder, title in (("all", "公式記事"), ("calendar", "カレンダー(仮)")):
+    for folder, title in (("all", "公式記事"), ("schedule", "スケジュール")):
+        schedule = folder == "schedule"
+        app = shelf / ("schedule.js" if schedule else "app.js")
+        app.write_text(f"const games = {games};\n" + app.read_text())
+        content = shelf / ("planner.html" if schedule else "articles.html")
         target = shelf / folder
         target.mkdir()
         html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)
         html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
-        for asset in ("../app.js", "../../reel-shelf/style.css", "../style.css", "../../menu.css", "../../menu.js"):
+        html = html.replace("<!-- content -->", content.read_text())
+        content.unlink()
+        if schedule:
+            html = (html.replace("../app.js", "../schedule.js")
+                    .replace("/releases.json", "/icons.json")
+                    .replace("見出し・ゲーム名", "予定・ゲーム名")
+                    .replace("公開データの更新を確認", "保存した予定を再読み込み")
+                    .replace('<script defer src="../schedule.js">',
+                             '<link rel="stylesheet" href="../schedule.css">\n<script defer src="../schedule.js">'))
+        for asset in (f"../{app.name}", "../schedule.css", "../../reel-shelf/style.css", "../style.css", "../../menu.css", "../../menu.js"):
             digest = hashlib.sha256((target / asset).read_bytes()).hexdigest()[:16]
             html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
         (target / "index.html").write_text(html)

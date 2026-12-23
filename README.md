@@ -21,7 +21,7 @@ Reel Shelf のヘッダーにある「攻略」から専用ページを開きま
 
 ## Release Shelf
 
-[公式記事](https://kanatafolt.github.io/data-gazer/release-shelf/all/) · [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) · [カレンダー(仮)](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
+[公式記事](https://kanatafolt.github.io/data-gazer/release-shelf/all/) · [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) · [スケジュール](https://kanatafolt.github.io/data-gazer/release-shelf/schedule/)
 
 [記事の取得先・見出しの分類と保存形式](RELEASES.md) を参照してください。動画とは独立した [GitHub Actions](.github/workflows/releases.yml) で収集します。
 

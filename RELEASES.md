@@ -28,9 +28,9 @@
 
 ## Release Shelf
 
-[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) ・ [カレンダー(仮)](https://kanatafolt.github.io/data-gazer/release-shelf/calendar/)
+[記事一覧](https://kanatafolt.github.io/data-gazer/release-shelf/all/) ・ [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) ・ [スケジュール](https://kanatafolt.github.io/data-gazer/release-shelf/schedule/)
 
-[分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。カレンダーは記事公開日を表示する。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文からの開催情報の抽出、開催期間の推定、AI、X API は利用しない。
+[分類規則](gazer/releases.py) は日本語の見出しだけを使う。更新まとめ、ガチャ、イベント、メンテナンス、その他の更新、お知らせの6区分。告知の文言次第で誤分類や見落としがあり、特に運営開始前のタイトルは更新まとめがない場合がある。時差付きの公開日時は日本時間に変換し、日付だけの情報はそのまま扱う。本文からの開催情報の抽出、開催期間の推定、AI、X API は利用しない。
 
 画像は配信元の URL から直接表示する。アズールプロミリアは公式サイトのニュース API の本文、NTE と無限大ANANTA は各記事の本文から最初の画像 URL を取得する。NTE と無限大ANANTA で本文に画像がない場合は公式の共通画像を使う。本文や画像本体は保存しない。画像のない記事や画像取得失敗時はタイトル名のカードを表示する。原文リンクは新しいタブで開く。
 
@@ -51,3 +51,9 @@ python -m gazer.release_sync
 ## 復旧
 
 [導入直前のタグ](https://github.com/kanatafolt/data-gazer/tree/checkpoint/pre-release-shelf-cfdf017) を参照。停止のみの場合は Sync official releases を無効化する。導入を取り消す場合は PR #1 のマージコミットを main 上で git revert -m 1 し、通常のデプロイで Pages と Worker を戻す。以降の変更は保持する。専用テーブルは旧版から参照されず、動画テーブルを巻き戻す必要はない。
+
+## 手動スケジュール
+
+予定は記事収集と独立し、ブラウザの localStorage に保存する。日本時間の暦日で月曜始まり。今週には今日を含む。期間表の第1週は1日を含む週。開始・終了はそれぞれ任意で、片方しかない日はその日にだけ印を出す。スターレイルのみアカウントを区別する。
+
+「書き出し」は絞り込みにかかわらず全予定を JSON 配列で保存する。「読み込み」は全項目が同じ予定を除いて追加する。サーバーへの送信や端末間の自動同期は行わない。ゲームアイコンだけを /icons.json から取得する。

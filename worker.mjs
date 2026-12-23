@@ -181,6 +181,11 @@ async function serve(request, db) {
   if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path === '/icons.json') {
+    const {results} = await db.prepare(`SELECT game,meta->>'icon' AS icon FROM channels
+      WHERE ${active} ORDER BY position,game`).all()
+    return reply(JSON.stringify(results))
+  }
   if (path === '/releases.json') {
     const {results} = await db.prepare(`SELECT s.game, s.items, s.checked_at, c.meta->>'icon' AS icon
       FROM release_shelves s LEFT JOIN channels c ON c.game=s.game AND c.${active}

@@ -14,6 +14,7 @@ test('D1 read, authenticated edit, stale revision and independent expiration', a
     db.prepare("INSERT INTO blocks VALUES(?,'feed',0,?)").run('game'+i,'[{"id":"example"}]')
   }
   const get = async path => (await worker.fetch(new Request('https://example.org/'+path+'.json'),env)).json()
+  assert.deepEqual(await get('icons'),[{game:'game0',icon:null},{game:'game1',icon:null}])
   const {catalog:sha} = await get('versions')
   const conditional = (path, tag) => worker.fetch(new Request('https://example.org/'+path+'.json',
     {headers:tag ? {'If-None-Match':tag} : {}}),env)

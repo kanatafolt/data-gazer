@@ -2,9 +2,6 @@
 .tools {flex-wrap:wrap}
 .tools .mini-tabs {margin:0;padding:0;flex:1 1 560px}
 .tools #date-order {margin-left:auto}
-#month strong {font-size:16px;padding:0}
-.calendar b:before {display:none}
-.calendar strong {padding:0;font-size:12px;text-align:left}
 @media(max-width:980px){
  header .wrap {flex-wrap:wrap;height:auto;padding:14px 0;gap:12px}
  header label {order:1;width:100%;margin:0}
@@ -22,21 +19,3 @@
 [data-kind=event] {--ink:#ad4361;--wash:#ffe7ee}
 [data-kind=maintenance] {--ink:#915706;--wash:#fff0d8}
 [data-kind=update] {--ink:#255aba;--wash:#e5edff}
-.calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#e3e6ef;gap:1px;border:1px solid #e3e6ef;border-radius:12px;overflow:hidden;margin:18px 0 50px}
-.calendar b {background:#eff1f7;text-align:center;padding:9px}
-.day {background:white;min-height:110px;padding:8px}
-.day time {display:inline-block;padding:4px 7px;font-weight:bold}
-.day time[aria-current] {background:var(--accent);color:white;border-radius:15px}
-.day a {display:block;padding:6px 8px;margin-top:6px;background:var(--wash);border-left:3px solid var(--ink);border-radius:4px;font-size:12px}
-.day a:hover {outline:1px solid var(--ink)}
-.day strong {color:var(--ink);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.day span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:2px}
-@media(max-width:760px){
- .calendar {display:block}
- .calendar b,.empty {display:none}
- .day {min-height:0;border-bottom:1px solid #dddfea}
- .day time:after {content:"日"}
- .day a {padding:10px}
- .day span {display:block}
-}
-.month-view {display:block}

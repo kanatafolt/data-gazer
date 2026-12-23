@@ -1,0 +1,38 @@
+<div class="bar">
+  <div id="tabs"><button id="summary">まとめ</button><button id="timeline">期間表</button></div>
+  <span id="count"></span><button id="add" class="primary">＋ 予定を登録</button>
+</div>
+<div class="tools">
+  <nav class="mini-tabs" aria-label="カテゴリ選択"><div id="categories"></div></nav>
+  <div id="accounts" aria-label="スターレイルのアカウント" role="group"></div>
+</div>
+<div id="dates" hidden>
+  <div class="controls"><button aria-label="前の月">‹</button><button id="month"></button><button aria-label="次の月">›</button></div>
+  <div class="controls"><button aria-label="前の週">‹</button><div id="weeks"></div><button aria-label="次の週">›</button></div>
+  <button id="today">今日</button>
+</div>
+<div id="results"></div>
+<div id="files">
+  <span>このブラウザにのみ保存されます。端末の移行やバックアップには書き出しをご利用ください。</span>
+  <button id="import">読み込み</button><button id="export">書き出し</button>
+  <input type="file" accept=".json,application/json" hidden>
+</div>
+<footer>日本時間の日付で表示します。週は月曜から日曜までです。予想を含む手動登録の予定で、公式記事からの自動更新はありません。</footer>
+<dialog id="editor" aria-labelledby="caption">
+  <form>
+    <div class="line"><h3 id="caption"></h3><button type="button" id="close">閉じる</button></div>
+    <fieldset><legend>ゲーム</legend><div id="titles"></div></fieldset>
+    <fieldset id="rail"><legend>アカウント</legend><div id="account"></div></fieldset>
+    <fieldset><legend>カテゴリ</legend><div id="kinds"></div></fieldset>
+    <div class="pair">
+      <label>サブカテゴリ<input name="sub" maxlength="80" placeholder="例　開拓クエスト"></label>
+      <label>スケジュール名<input name="title" required maxlength="150" placeholder="例　フィルムから来た旅人"></label>
+      <label>開始日<input type="date" name="start" min="0001-01-01" max="9999-12-31"></label>
+      <label>終了日<input type="date" name="end" min="0001-01-01" max="9999-12-31"></label>
+    </div>
+    <small>日付は片方だけでも、両方空欄でも登録できます。</small>
+    <div class="line"><div id="terms"></div><label id="forecast"><input type="checkbox" name="forecast">予想</label></div>
+    <div class="line"><button type="button" id="remove">削除</button><output></output>
+      <button type="submit" id="save" class="primary">登録</button></div>
+  </form>
+</dialog>

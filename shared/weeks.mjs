@@ -37,6 +37,32 @@ function versions(records,feed) {
   }
   return list.sort((a,b)=>b.week-a.week)
 }
+// The last minor release may be followed by one extra update before the major change.
+function predict(number,steps) {
+  if (!/^\d+\.\d+$/.test(number)) return ''
+  let options=[number]
+  for (let i=0;i<steps;i++) {
+    options=[...new Set(options.flatMap(value=>{
+      const [major,minor]=value.split('.').map(Number)
+      const limit=major===1?6:8
+      const next=[]
+      if (minor<=limit) next.push(major+'.'+(minor+1))
+      if (minor>=limit) next.push((major+1)+'.0')
+      return next
+    }))]
+  }
+  return options.join('/')
+}
+function caption(r,show) {
+  const version=r.number?'Ver.'+r.number:''
+  if (show) return [version,'予告番組 (予想)'].filter(Boolean).join(' ')
+  if (r.base) return (version || '更新')+' (予想)'
+  return [version,r.name].filter(Boolean).join(' ')
+}
+function shiftMonth(month,delta) {
+  const [year,m]=month.split('-').map(Number)
+  return new Date(Date.UTC(year,m-1+delta,1)).toISOString().slice(0,7)
+}
 function calendar(list) {
   const events=[]
   const latest=new Set()
@@ -48,9 +74,9 @@ function calendar(list) {
     if (latest.has(r.game)) continue
     latest.add(r.game)
     for (let n=1;n<=3;n++) {
-      add({game:r.game,week:r.week+42*n,base:r,n,name:['次回更新','次々回更新','3回先の更新'][n-1]})
+      add({game:r.game,week:r.week+42*n,base:r,n,number:predict(r.number,n),name:''})
     }
   }
   return events
 }
-export {monday,iso,versions,calendar}
+export {monday,iso,versions,calendar,predict,caption,shiftMonth}

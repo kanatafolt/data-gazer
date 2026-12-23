@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Release Shelf schedule import",
+  "type": "array",
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "game",
+      "account",
+      "kind",
+      "sub",
+      "title",
+      "start",
+      "end",
+      "term",
+      "forecast",
+      "cleared"
+    ],
+    "properties": {
+      "game": {
+        "enum": [
+          "genshin",
+          "star-rail",
+          "zenless-zone-zero",
+          "endfield",
+          "nte",
+          "azur-promilia",
+          "silver-palace",
+          "petit-planet",
+          "chaos-zero-nightmare",
+          "nexus-anima",
+          "ananta",
+          "astra-oratio",
+          "fareidolia"
+        ]
+      },
+      "account": {
+        "enum": [
+          "",
+          "メイン",
+          "サブ"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "ストーリー",
+          "ガチャ",
+          "イベント",
+          "コンテンツ",
+          "戦闘",
+          "探索",
+          "予告番組",
+          "その他"
+        ]
+      },
+      "sub": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "title": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 150
+      },
+      "start": {
+        "anyOf": [
+          {
+            "const": ""
+          },
+          {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        ]
+      },
+      "end": {
+        "anyOf": [
+          {
+            "const": ""
+          },
+          {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        ]
+      },
+      "term": {
+        "enum": [
+          "指定なし",
+          "恒常",
+          "長期"
+        ]
+      },
+      "forecast": {
+        "type": "boolean"
+      },
+      "cleared": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "if": {
+      "properties": {
+        "game": {
+          "const": "star-rail"
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "account": {
+          "enum": [
+            "メイン",
+            "サブ"
+          ]
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "account": {
+          "const": ""
+        }
+      }
+    }
+  }
+}

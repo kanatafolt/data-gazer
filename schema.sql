@@ -97,3 +97,19 @@ BEGIN
     revision=lower(hex(randomblob(8)))
   WHERE game=NEW.game AND NEW.cid NOT IN (SELECT value FROM json_each(targets));
 END;
+
+-- One revision check covers an entire import. Clear the temporary batch on commit.
+CREATE TABLE IF NOT EXISTS schedule_state (
+  id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL, additions TEXT
+);
+CREATE TABLE IF NOT EXISTS schedules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL,
+  added INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE TRIGGER IF NOT EXISTS add_schedules AFTER UPDATE OF additions ON schedule_state
+WHEN NEW.additions IS NOT NULL
+BEGIN
+  INSERT INTO schedules(item) SELECT value FROM json_each(NEW.additions);
+  UPDATE schedule_state SET additions=NULL WHERE id=1;
+END;
+INSERT OR IGNORE INTO schedule_state(id,revision) VALUES(1,'initial');

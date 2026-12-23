@@ -1,12 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {runInNewContext} from 'node:vm'
+import {valid as check,summary,day,monday,playable} from './shared/schedule.mjs'
 
-const source = readFileSync('site/release-shelf/schedule.js','utf8')
 const games = JSON.parse(readFileSync('shared/games.json'))
-const {day,monday,summary,valid} = runInNewContext(
-  source.split('const $ =')[0]+'\n;({day,monday,summary,valid})',{games})
+const valid=r=>check(r,games)
 
 test('Sunday belongs to the ending week, and next week can span New Year',()=>{
   const today=day('2026-12-27')
@@ -28,11 +26,32 @@ test('Sunday belongs to the ending week, and next week can span New Year',()=>{
 
 test('undated, one-sided and predicted schedules preserve account boundaries',()=>{
   const item={game:'star-rail',kind:'予告番組',account:'サブ',sub:'',title:'予定',
-    start:'',end:'',term:'指定なし',forecast:true}
+    start:'',end:'',term:'指定なし',forecast:true,cleared:false}
   assert.ok(valid(item))
   assert.ok(valid({...item,end:'2028-02-29'}))
   assert.ok(valid({...item,start:'2027-01-01'}))
   for (const invalid of [{end:'2027-02-29'},{account:''},{game:'nte'},
     {kind:'unknown'},{title:' '},{start:'2027-02-02',end:'2027-02-01'}])
     assert.ok(!valid({...item,...invalid}))
+})
+
+test('playability includes the last day, ongoing and deadline-only items but excludes forecasts',()=>{
+  const date=day('2027-01-01')
+  const row={start:'',end:'',term:'指定なし',kind:'イベント',forecast:false}
+  for (const patch of [{end:'2027-01-01'},{start:'2027-01-01'},{term:'長期'},{term:'恒常'}])
+    assert.equal(playable({...row,...patch},date),true)
+  for (const patch of [{},{end:'2026-12-31'},{start:'2027-01-02'},{term:'恒常',forecast:true},
+    {start:'2027-01-01',kind:'予告番組'}])
+    assert.equal(playable({...row,...patch},date),false)
+})
+
+test('ChatGPT examples, schema and initial records match the importer',()=>{
+  const doc=readFileSync('docs/schedule-import.md','utf8')
+  const examples=JSON.parse(doc.split('```json')[1].split('```')[0])
+  const schema=JSON.parse(readFileSync('docs/schedule-import.schema.json'))
+  assert.deepEqual(schema.items.properties.game.enum,Object.keys(games))
+  for (const row of examples.concat(JSON.parse(readFileSync('shared/schedule-initial.json')))) {
+    assert.ok(valid(row))
+    assert.deepEqual(Object.keys(row).sort(),schema.items.required.toSorted())
+  }
 })

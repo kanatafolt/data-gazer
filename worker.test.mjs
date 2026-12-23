@@ -173,3 +173,37 @@ test('release metadata is read-only and independent of video storage', async () 
   assert.deepEqual(await (await get()).json(),[{game:'nte',items:[{title:'News'}],checked_at:'today'}])
   assert.equal((await worker.fetch(new Request(url,{method:'PUT'}),env)).status,405)
 })
+
+test('public schedule, authenticated mutation, atomic import, session and stale client',async()=>{
+  const {db,env}=setup()
+  const url='https://example.org/schedules.json'
+  const get=()=>worker.fetch(new Request(url),env).then(r=>r.json())
+  const key=db.prepare('SELECT editor_key FROM settings').get().editor_key
+  const put=(token,sha,action,items,id)=>worker.fetch(new Request(url,{
+    method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({sha,data:{action,items,id},remember:true})
+  }),env)
+  const seed=JSON.parse(readFileSync('shared/schedule-initial.json'))
+  const {sha}=await get()
+  assert.equal((await put('',sha,'add',seed)).status,403)
+  assert.equal((await put(key,sha,'add',[seed[0],{...seed[1],cleared:'false'}])).status,400)
+  assert.equal((await get()).items.length,0)
+  const first=await (await put(key,sha,'add',seed)).json()
+  assert.equal(first.items.length,34)
+  const {id,added,...item}=first.items[0]
+  assert.ok(added)
+  assert.equal(item.cleared,false)
+  const token=first.session.token
+  assert.equal((await put(key,sha,'delete',[],id)).status,409)
+  const edited=await (await put(token,first.sha,'edit',[{...item,cleared:true}],id)).json()
+  const second=await get()
+  assert.deepEqual(second,edited)
+  assert.equal(second.items[0].cleared,true)
+  assert.equal(second.items[0].added,added)
+  assert.equal((await put(key,second.sha,'add',[item])).status,422)
+  assert.equal((await put(token,first.sha,'edit',[item],id)).status,409)
+  assert.equal((await get()).items[0].cleared,true)
+  assert.equal((await put(key,second.sha,'delete',[],id)).status,200)
+  db.exec(readFileSync('schema.sql','utf8'))
+  db.prepare("UPDATE schedule_state SET additions=? WHERE revision='initial'").run(JSON.stringify(seed))
+  assert.equal((await get()).items.length,33)
+})

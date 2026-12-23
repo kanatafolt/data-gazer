@@ -1,36 +1,3 @@
-// Dates are integer calendar days. Only "today" depends on the clock.
-const dayMs = 86400000
-const day = iso => Date.parse(iso+'T00:00:00Z') / dayMs
-const iso = d => new Date(d*dayMs).toISOString().slice(0,10)
-const now = () => Math.floor((Date.now()+9*3600000)/dayMs)
-const monday = d => d - ((d+3)%7+7)%7
-const md = d => {
-  const date = new Date(d*dayMs)
-  return (date.getUTCMonth()+1)+'/'+date.getUTCDate()
-}
-const star = 'star-rail'
-const kinds = ['ストーリー','ガチャ','イベント','コンテンツ','戦闘','探索','予告番組','その他']
-const colors = ['#6952ce','#b04685','#087e74','#3166b2','#bd4f38','#547622','#975706','#656982']
-const terms = ['指定なし','恒常','長期']
-const accounts = ['メイン','サブ']
-function valid(r) {
-  const date = s => typeof s==='string' && (!s || (/^\d{4}-\d\d-\d\d$/.test(s) &&
-    s>='0001-01-01' && Number.isFinite(day(s)) && iso(day(s))===s))
-  return r && typeof r.game==='string' && Object.hasOwn(games,r.game) && kinds.includes(r.kind) &&
-    (r.game===star ? accounts.includes(r.account) : r.account==='') &&
-    typeof r.title==='string' && r.title.trim() && r.title.length<=150 &&
-    typeof r.sub==='string' && r.sub.length<=80 && typeof r.forecast==='boolean' &&
-    terms.includes(r.term) && date(r.start) && date(r.end) && !(r.end && r.start>r.end)
-}
-function summary(rows,today) {
-  const week = monday(today)
-  return [['今日',today,today],['今週',week,week+6],['来週',week+7,week+13]].map(([label,a,b])=>{
-    const within = key => rows.filter(r=>r[key] && r[key]>=iso(a) && r[key]<=iso(b))
-      .sort((x,y)=>x[key].localeCompare(y[key]))
-    return {label,a,b,start:within('start'),end:within('end')}
-  })
-}
-
 const $ = selector => document.querySelector(selector)
 function el(tag,text,cls) {
   const node = document.createElement(tag)
@@ -44,10 +11,11 @@ function button(text,action,cls) {
   node.onclick = action
   return node
 }
-const key = 'data-gazer.release-shelf.schedule.v1'
 const params = new URLSearchParams(location.search)
 let game = Object.hasOwn(games,params.get('game')) ? params.get('game') : ''
 let kind = '', account = '', chart = params.get('view')==='timeline'
+let manage = params.get('view')==='manage'
+let progress='未クリア'
 let today = now(), focusDay = monday(today), month = iso(today).slice(0,7)
 let records = [], snapshot = null, icons = new Map()
 const search = $('input[type=search]')
@@ -55,39 +23,112 @@ const results = $('#results')
 
 const dialog = $('#editor')
 const fields = $('#editor form').elements
-function decode(raw) {
-  const list = JSON.parse(raw)
-  if (!Array.isArray(list) || !list.every(valid)) throw Error()
-  return list
-}
-function read() {
+const api=new URL('/schedules.json',$('meta[name=api]').content)
+const sessionKey='data-gazer.reel-shelf.editor.v1'
+const legacyKey='data-gazer.release-shelf.schedule.v1'
+const auth=$('#authorize')
+let reading=false, saving=false
+function session() {
   try {
-    const raw = localStorage.getItem(key)
-    records = decode(raw ?? '[]')
-    snapshot = raw
-    render()
-    return true
+    const saved=JSON.parse(localStorage.getItem(sessionKey))
+    if (/^rs1_[0-9a-f]{64}$/.test(saved?.token) && saved.expires*1000>Date.now()) return saved.token
+  } catch {}
+}
+function credentials() {
+  const token=session()
+  if (token) return {token,remember:false}
+  return new Promise(resolve=>{
+    auth.onclose=()=>{
+      $('#authorize form').reset()
+      resolve(null)
+    }
+    $('#cancel-auth').onclick=()=>auth.close()
+    $('#authorize form').onsubmit=e=>{
+      e.preventDefault()
+      resolve({token:$('#secret').value,remember:$('#remember').checked})
+      auth.close()
+    }
+    auth.showModal()
+  })
+}
+$('#forget').onclick=async()=>{
+  const token=session()
+  try {
+    if (token && !(await fetch(new URL('/session',api),{
+      method:'DELETE',headers:{Authorization:'Bearer '+token}
+    })).ok) throw Error()
+    if (session()===token) localStorage.removeItem(sessionKey)
+    $('#forget').hidden=true
+  } catch { alert('解除できませんでした。再試行してください。') }
+}
+function install(data) {
+  snapshot=data.sha
+  records=data.items
+  $('#forget').hidden=!session()
+  render()
+}
+async function read(manual=false) {
+  if (reading || saving || $('dialog[open]')) return
+  const previous=snapshot
+  reading=true
+  $('#sync').disabled=true
+  try {
+    const res=await fetch(api)
+    if (!res.ok) throw Error()
+    const data=await res.json()
+    if (previous!==snapshot || saving || $('dialog[open]')) return
+    if (snapshot!==data.sha) {
+      install(data)
+      $('#sync-note').textContent=manual?'更新しました':''
+    } else if (manual) $('#sync-note').textContent='最新版です'
   } catch {
-    $('#sync-note').textContent = '予定を読み込めません。ブラウザの保存設定をご確認ください。'
-    return false
+    $('#sync-note').textContent='読み込みに失敗しました。「更新」で再試行してください。'
+    if (!snapshot) results.replaceChildren()
   }
+  finally { reading=false; $('#sync').disabled=false }
 }
-function save(list) {
+function clean(r) {
+  return Object.fromEntries(properties.map(k=>[k,r[k]]))
+}
+async function save(action,items,id) {
+  if (saving || !snapshot) return false
+  saving=true
+  const base=snapshot
+  const modal=dialog.open ? dialog : preview.open ? preview : null
+  if (modal) modal.inert=true
   try {
-    if (localStorage.getItem(key)!==snapshot) {
-      alert('別のタブで変更されました。「更新」で読み直してください。')
+    const authData=await credentials()
+    if (!authData) return false
+    const {token,remember}=authData
+    $('#sync-note').textContent='保存中…'
+    const res=await fetch(api,{
+      method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({sha:base,data:{action,items:items.map(clean),id},remember})
+    })
+    if (!res.ok) {
+      if (res.status===403 && session()===token) localStorage.removeItem(sessionKey)
+      const error={403:'編集キーが無効か、編集セッションが期限切れです。',
+        409:'他の端末で更新されました。画面を閉じて「更新」で最新の内容をご確認ください。',
+        413:'一度に登録する件数を減らしてください。',422:'登録済みの予定と重複しています。'}
+      alert(error[res.status] || '保存できませんでした。入力内容をご確認ください。')
+      $('#sync-note').textContent='保存できませんでした'
       return false
     }
-    const raw = JSON.stringify(list)
-    localStorage.setItem(key,raw)
-    snapshot = raw
-    records = list
+    const saved=await res.json()
+    if (remember && saved.session) {
+      try { localStorage.setItem(sessionKey,JSON.stringify(saved.session)) } catch {}
+    }
+    install(saved)
+    $('#sync-note').textContent='保存しました'
+    return true
   } catch {
-    alert('保存できません。ブラウザの空き容量と保存設定をご確認ください。')
+    $('#sync-note').textContent='通信エラー'
+    alert('保存結果を確認できません。「更新」で公開内容をご確認ください。')
     return false
+  } finally {
+    saving=false
+    if (modal) modal.inert=false
   }
-  render()
-  return true
 }
 function badge(id) {
   const node = el('span',games[id].split('：').at(-1).slice(0,2),'badge')
@@ -134,7 +175,7 @@ function filters() {
   }))
 }
 function info(r) {
-  return [r.forecast?'予想':'',r.account,r.kind,r.sub,r.term===terms[0]?'':r.term].filter(Boolean).join(' · ')
+  return [r.cleared?'クリア済み':'',r.forecast?'予想':'',r.account,r.kind,r.sub,r.term===terms[0]?'':r.term].filter(Boolean).join(' · ')
 }
 function dates(r) {
   const fmt = s => s.startsWith(iso(today).slice(0,4)) ? md(day(s)) : s.replaceAll('-','/')
@@ -173,7 +214,13 @@ function overview(rows) {
     box.append(panel)
   }
   results.append(box)
-  if (rows.length) results.append(el('h2','すべての予定','all-title'))
+  const active=rows.filter(r=>playable(r,today)).sort((a,b)=>(a.end || 'z').localeCompare(b.end || 'z'))
+  results.append(el('h2','現在プレイ可能なコンテンツ一覧　'+active.length+' 件','all-title'))
+  const live=el('div','','cards live')
+  for (const r of active) live.append(entry(r,dates(r)))
+  if (!active.length) live.append(el('div','該当するコンテンツはありません。','none'))
+  results.append(live)
+  if (rows.length) results.append(el('h2','予定一覧','all-title'))
   groups(rows,results,(group,list)=>{
     const cards = el('div','','cards')
     for (const r of list) cards.append(entry(r,dates(r),false))
@@ -319,33 +366,45 @@ function timeline() {
 function render() {
   const norm=s=>s.normalize('NFKC').toLowerCase()
   const words=norm(search.value.trim()).split(/\s+/)
-  visible=records.filter(r=>(!game || game===r.game) && (!kind || kind===r.kind) &&
+  for (const id of ['add','import','legacy']) $('#'+id).disabled=!snapshot
+  if (!snapshot) {
+    results.replaceChildren(el('div','公開スケジュールを読み込んでいます…','none'))
+    return
+  }
+  visible=records.filter(r=>(progress==='すべて' || r.cleared===(progress==='クリア済み')) &&
+    (!game || game===r.game) && (!kind || kind===r.kind) &&
     (!account || account===r.account) && words.every(w=>norm([games[r.game],info(r),r.title].join(' ')).includes(w)))
   const order=r=>r.start || r.end || 'z'
-  visible.sort((a,b)=>accounts.indexOf(a.account)-accounts.indexOf(b.account) || order(a).localeCompare(order(b)))
+  if (!manage) visible.sort((a,b)=>accounts.indexOf(a.account)-accounts.indexOf(b.account) || order(a).localeCompare(order(b)))
   $('#count').textContent=visible.length+' 件'
-  $('#summary').setAttribute('aria-pressed',!chart)
+  $('#summary').setAttribute('aria-pressed',!chart && !manage)
+  $('#manage').setAttribute('aria-pressed',manage)
   $('#timeline').setAttribute('aria-pressed',chart)
   $('#dates').hidden=!chart
-  $('#export').disabled=!records.length
+  $('#forget').hidden=!session()
   $('.shelf-tabs a').search=game?'?game='+game:''
   const state=new URLSearchParams()
   if (game) state.set('game',game)
+  if (manage) state.set('view','manage')
   if (chart) state.set('view','timeline')
   history.replaceState(null,'',location.pathname+(state.size?'?'+state:''))
   const scrollTop = track?.scrollTop || 0
+  const tableTop = $('#results .grid-scroll')?.scrollTop || 0
   results.replaceChildren()
   if (chart) {
     timeline()
     if (track) track.scrollTop=scrollTop
   }
+  else if (manage) {
+    results.append(table(visible))
+    $('#results .grid-scroll').scrollTop=tableTop
+  }
   else overview(visible)
-  if (records.length) results.after($('#files'))
-  else results.before($('#files'))
   if (!visible.length && records.length) results.append(el('div','条件に合う予定はありません。','empty'))
 }
 let draft, editing, last
 function edit(row) {
+  if (saving) return
   editing=row
   draft=row?{...row}:{
     game:game || last?.game || Object.keys(games)[0],kind:kind || last?.kind || kinds[0],
@@ -354,7 +413,7 @@ function edit(row) {
   }
   draft.account ||= accounts[0]
   $('#caption').textContent=row?'予定を編集':'予定を登録'
-  $('#remove').hidden=!row
+  $('#remove').hidden=!row || preview.open
   $('#save').textContent=row?'保存':'登録して続ける'
   $('#rail').hidden=draft.game!==star
   choices('#titles',Object.keys(games),draft.game,v=>{
@@ -366,66 +425,145 @@ function edit(row) {
   choices('#terms',terms,draft.term,v=>draft.term=v)
   for (const name of ['title','sub','start','end']) fields[name].value=draft[name]
   fields.forecast.checked=draft.forecast
+  fields.cleared.checked=!!draft.cleared
   $('output').textContent=''
   dialog.showModal()
   dialog.scrollTop=0
 }
-$('#editor form').onsubmit=e=>{
+$('#editor form').onsubmit=async e=>{
   e.preventDefault()
   const r={...draft,account:draft.game===star?draft.account:'',forecast:fields.forecast.checked}
   for (const name of ['title','sub','start','end']) r[name]=fields[name].value.trim()
-  if (!valid(r)) {
+  r.cleared=fields.cleared.checked
+  if (!valid(r,games)) {
     $('output').textContent=!r.title?'名前を入力してください':'日付の順序を確認してください'
     return
   }
-  if (!save(editing?records.map(v=>v===editing?r:v):[...records,r])) return
+  if (preview.open) {
+    pending[pending.indexOf(editing)]=r
+    dialog.close()
+    review()
+    return
+  }
+  if (!await save(editing?'edit':'add',[r],editing?.id)) return
+  fields.cleared.checked=false
   if (editing) return dialog.close()
   last=r
   fields.title.value=fields.sub.value=''
   fields.title.focus()
   $('output').textContent='登録しました（全'+records.length+'件）'
 }
-$('#remove').onclick=()=>{
-  if (confirm('「'+editing.title+'」を削除しますか？') && save(records.filter(v=>v!==editing))) dialog.close()
+$('#remove').onclick=async()=>{
+  if (confirm('「'+editing.title+'」を削除しますか？') && await save('delete',[],editing.id)) dialog.close()
 }
 $('#close').onclick=()=>dialog.close()
 $('#add').onclick=()=>edit()
-$('#summary').onclick=()=>{chart=false; render()}
-$('#timeline').onclick=()=>{chart=true; render()}
-search.oninput=render
-$('#sync').onclick=()=>{if (read()) $('#sync-note').textContent='読み込みました'}
-$('#export').onclick=()=>{
-  const a=el('a')
-  a.download='schedule-'+iso(today)+'.json'
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}))
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+function table(rows,preview=false) {
+  const box=el('div','','grid-scroll')
+  const grid=el('table')
+  const head=grid.createTHead().insertRow()
+  for (const title of [preview?'行':'追加日 ↓','ゲーム','予定','期間','クリア状況','操作'])
+    head.append(el('th',title))
+  const body=grid.createTBody()
+  for (const [i,r] of rows.entries()) {
+    const row=body.insertRow()
+    row.insertCell().textContent=preview?i+1:iso(Math.floor((r.added+32400)/86400))
+    const gameCell=el('div','','line')
+    gameCell.append(badge(r.game),games[r.game])
+    row.insertCell().append(gameCell)
+    const name=row.insertCell()
+    name.append(el('small',info(r)),el('div',r.title))
+    row.insertCell().textContent=dates(r)
+    const toggle=button(r.cleared?'クリア済み':'未クリア',async()=>{
+      if (preview) {
+        r.cleared=!r.cleared
+        review()
+      } else if (confirm('「'+r.title+'」を'+(r.cleared?'未クリア':'クリア済み')+'に変更して公開しますか？'))
+        await save('edit',[{...r,cleared:!r.cleared}],r.id)
+    })
+    toggle.setAttribute('aria-pressed',r.cleared)
+    row.insertCell().append(toggle)
+    const actions=row.insertCell()
+    actions.append(button('編集',()=>edit(r)))
+    if (preview) actions.append(button('除外',()=>{pending.splice(i,1);review()}))
+  }
+  box.append(grid)
+  return box
+}
+const preview=$('#review')
+let pending=[], skipped=0
+function review() {
+  const seen=new Set(records.map(signature))
+  let duplicates=0
+  const grid=table(pending,true)
+  pending.forEach((r,i)=>{
+    if (seen.has(signature(r))) {
+      duplicates++
+      grid.querySelector('tbody').rows[i].classList.add('duplicate')
+    }
+    seen.add(signature(r))
+  })
+  $('#review-note').textContent='公開前に編集・除外できます。登録済み・重複の除外 '+skipped+' 件。'+
+    (duplicates?'色付きの重複行を編集または除外してください。':'')
+  const old=$('#preview .grid-scroll')
+  const x=old?.scrollLeft || 0, y=old?.scrollTop || 0
+  $('#preview').replaceChildren(grid)
+  $('#preview-count').textContent=pending.length+' 件'
+  $('#publish').disabled=!pending.length || !!duplicates
+  if (!preview.open) preview.showModal()
+  grid.scrollLeft=x
+  grid.scrollTop=y
+}
+function prepare(raw) {
+  try {
+    const list=JSON.parse(raw)
+    if (!Array.isArray(list)) throw Error()
+    const seen=new Set(records.map(signature))
+    pending=[]
+    for (const [i,item] of list.entries()) {
+      const r={cleared:false,...item}
+      if (!valid(r,games) || !Object.keys(r).every(k=>properties.includes(k)))
+        return alert((i+1)+'件目の項目・日付・カテゴリを確認してください。')
+      if (seen.has(signature(r))) continue
+      seen.add(signature(r))
+      pending.push(r)
+    }
+    skipped=list.length-pending.length
+    if (!pending.length) return alert('追加できる予定がありません。登録済みのクリア状況は維持されます。')
+    review()
+  } catch { alert('予定のJSON配列を確認してください。') }
+}
+for (const modal of [dialog,preview]) modal.oncancel=e=>{ if (saving) e.preventDefault() }
+$('#cancel-review').onclick=()=>preview.close()
+$('#publish').onclick=async()=>{
+  if (await save('add',pending)) preview.close()
 }
 const file=$('input[type=file]')
 $('#import').onclick=()=>file.click()
 file.onchange=async()=>{
   const source=file.files[0]
   file.value=''
-  if (!source) return
-  try {
-    const list=decode(await source.text())
-    const signature=r=>JSON.stringify(['game','account','kind','sub','title','start','end','term','forecast'].map(k=>r[k]))
-    const seen=new Set(records.map(signature))
-    const extra=list.filter(r=>{
-      if (seen.has(signature(r))) return false
-      seen.add(signature(r))
-      return true
-    })
-    if (!extra.length) return alert('追加できる予定がありません。')
-    if (confirm(extra.length+'件の予定を追加しますか？ 既存の予定は残ります。') && save([...records,...extra]))
-      $('#sync-note').textContent=extra.length+' 件を追加しました'
-  } catch { alert('予定のJSONファイルを確認してください。') }
+  if (source) prepare(await source.text())
 }
-window.addEventListener('storage',e=>{
-  if ((e.key===key || e.key===null) && !dialog.open) read()
-})
-setInterval(()=>{ if (today!==now()) { today=now(); render() } },30000)
+try {
+  $('#legacy').hidden=!localStorage.getItem(legacyKey)
+  $('#legacy').onclick=()=>prepare(localStorage.getItem(legacyKey))
+} catch {}
+
+for (const tab of ['summary','timeline','manage']) {
+  $('#'+tab).onclick=()=>{chart=tab==='timeline';manage=tab==='manage';render()}
+}
+choices('#progress',['未クリア','クリア済み','すべて'],progress,v=>{progress=v;render()})
+search.oninput=render
+$('#sync').onclick=()=>read(true)
+document.addEventListener('visibilitychange',()=>{if (!document.hidden) read()})
+window.addEventListener('pageshow',e=>{if (e.persisted) read()})
+setInterval(()=>{
+  if (today!==now()) { today=now(); render() }
+  if (!document.hidden) read()
+},60000)
 filters()
+render()
 read()
 fetch($('meta[name=api]').content).then(r=>r.json()).then(list=>{
   icons=new Map(list.map(r=>[r.game,r.icon]))

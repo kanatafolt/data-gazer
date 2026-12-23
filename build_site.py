@@ -38,7 +38,8 @@ def build_releases(output, endpoint):
     for folder, title in (("all", "公式記事"), ("schedule", "スケジュール")):
         schedule = folder == "schedule"
         app = shelf / ("schedule.js" if schedule else "app.js")
-        app.write_text(f"const games = {games};\n" + app.read_text())
+        model = (ROOT / "shared/schedule.mjs").read_text().split("export {")[0] if schedule else ""
+        app.write_text(f"const games = {games};\n" + model + app.read_text())
         content = shelf / ("planner.html" if schedule else "articles.html")
         target = shelf / folder
         target.mkdir()

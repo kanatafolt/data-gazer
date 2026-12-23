@@ -1,3 +1,6 @@
+import games from './shared/games.json' with {type:'json'}
+import {valid,signature,properties} from './shared/schedule.mjs'
+
 const headers = {
   'Access-Control-Allow-Origin': 'https://kanatafolt.github.io',
   'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
@@ -109,6 +112,47 @@ async function guides(request, db, path) {
   })
 }
 
+async function schedules(db) {
+  const [state,rows]=await db.batch([
+    db.prepare('SELECT revision FROM schedule_state WHERE id=1'),
+    db.prepare('SELECT id,item,added FROM schedules ORDER BY id DESC')
+  ])
+  return {sha:state.results[0].revision, items:rows.results.map(({id,item,added})=>({...JSON.parse(item),id,added}))}
+}
+
+async function saveSchedules(db,sha,data) {
+  const {action,id,items}=data || {}
+  if (typeof sha!=='string' || !['add','edit','delete'].includes(action) ||
+      !Array.isArray(items) || !items.every(r=>valid(r,games) && Object.keys(r).every(k=>properties.includes(k))))
+    return reply(null,400)
+  const revision=crypto.randomUUID()
+  let updated
+  if (action==='add') {
+    if (!items.length) return reply(null,400)
+    const existing=await db.prepare('SELECT item FROM schedules').all()
+    const seen=new Set(existing.results.map(row=>signature(JSON.parse(row.item))))
+    for (const r of items) {
+      if (seen.has(signature(r))) return reply(null,422)
+      seen.add(signature(r))
+    }
+    updated=await db.prepare('UPDATE schedule_state SET revision=?, additions=? WHERE id=1 AND revision=? RETURNING revision')
+      .bind(revision,JSON.stringify(items),sha).first()
+  } else {
+    if (!Number.isSafeInteger(id) || items.length!==(action==='edit'?1:0)) return reply(null,400)
+    // Both statements run in the same D1 transaction. Only the winner owns this UUID.
+    const guard=' WHERE id=? AND (SELECT revision FROM schedule_state WHERE id=1)=?'
+    const [state]=await db.batch([
+      db.prepare('UPDATE schedule_state SET revision=? WHERE id=1 AND revision=? AND EXISTS(SELECT 1 FROM schedules WHERE id=?) RETURNING revision')
+        .bind(revision,sha,id),
+      action==='delete' ? db.prepare('DELETE FROM schedules'+guard).bind(id,revision)
+        : db.prepare('UPDATE schedules SET item=?'+guard).bind(JSON.stringify(items[0]),id,revision)
+    ])
+    updated=state.results[0]
+  }
+  if (!updated) return reply(null,409)
+  return schedules(db)
+}
+
 async function save(request, db, path) {
   const key = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('Authorization') || '')?.[1]
   const token = sessionToken(request)
@@ -121,7 +165,8 @@ async function save(request, db, path) {
   const text = await request.text()
   if (text.length > 250000) return reply(null,413)
   const {sha, data, remember} = JSON.parse(text)
-  const saved = path === '/catalog' ? await saveOfficial(db,sha,data)
+  const saved = path === '/schedules.json' ? await saveSchedules(db,sha,data)
+    : path === '/catalog' ? await saveOfficial(db,sha,data)
     : await saveGuides(db,sha,data,path === '/guides/channels')
   if (saved instanceof Response) return saved
   // A session failure must not report a committed edit as failed.
@@ -178,9 +223,10 @@ async function serve(request, db) {
     await db.prepare('DELETE FROM editor_sessions WHERE digest=?').bind(await sessionDigest(token)).run()
     return reply(null,204)
   }
-  if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
+  if (['/catalog','/guides/catalog','/guides/channels','/schedules.json'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path === '/schedules.json') return reply(JSON.stringify(await schedules(db)))
   if (path === '/icons.json') {
     const {results} = await db.prepare(`SELECT game,meta->>'icon' AS icon FROM channels
       WHERE ${active} ORDER BY position,game`).all()

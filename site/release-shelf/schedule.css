@@ -114,3 +114,49 @@ output {margin-left:auto;color:#5941bd;font-size:13px}
  #dates .controls {gap:4px}
 }
 #files:has(+ #results) {margin:0 0 16px}
+.actions {margin:0 0 20px;gap:10px}
+#progress {display:flex;gap:4px;background:#ebeef6;padding:4px;border-radius:12px;margin-right:auto}
+#progress button,.actions>button,.grid-scroll button,#cancel-review,#cancel-auth {font-size:13px;border-radius:9px;padding:0 12px;height:34px}
+#progress [aria-pressed=true] {background:white;box-shadow:0 1px 4px #17183720}
+.actions>button,.grid-scroll button {background:white;border:1px solid #dedfeb}
+.grid-scroll {overflow:auto;background:white;border:1px solid #e1e3ef;border-radius:14px;max-height:70dvh}
+.grid-scroll table {border-collapse:collapse;text-align:left;width:100%;font-size:13px}
+.grid-scroll th {position:sticky;top:0;z-index:2;background:#eef0f9;color:#555a72}
+.grid-scroll th,.grid-scroll td {padding:10px 12px;white-space:nowrap;border-bottom:1px solid #eeeff6}
+.grid-scroll td:nth-child(3) {min-width:200px;white-space:normal;overflow-wrap:anywhere;font-weight:bold}
+.grid-scroll small {color:#66658b}
+.grid-scroll .badge {width:26px;height:26px}
+.grid-scroll button {display:inline-flex;align-items:center;margin:2px}
+.grid-scroll button[aria-pressed=true] {background:#dff6ed;color:#10705c;border-color:#b8e2d3}
+.grid-scroll .duplicate {background:#fff1d8}
+#review {width:min(1190px,96vw)}
+#review .grid-scroll {max-height:56dvh;margin:14px 0}
+#review .line,#authorize .line {justify-content:space-between}
+#review p,#authorize p {margin:12px 0;text-align:left}
+#authorize {width:min(430px,94vw)}
+#authorize label {display:flex;padding:0;margin:14px 0;flex-wrap:wrap;width:100%;background:none;font-size:13px}
+#authorize input[type=checkbox] {width:18px;height:18px}
+#authorize input {font-size:16px}
+.live .entry {align-items:center}
+.live time {max-width:32%}
+#editor input[type=checkbox] {width:18px;height:18px}
+@media(max-width:680px){
+ .bar {flex-wrap:wrap}
+ #tabs {gap:14px}
+ #progress button,.actions>button {font-size:12px;padding:0 8px}
+ .grid-scroll td,.grid-scroll th {padding:8px}
+ .all-title {font-size:17px}
+}
+@media(max-width:760px){
+ .grid-scroll thead {display:none}
+ .grid-scroll table,.grid-scroll tbody {display:block}
+ .grid-scroll tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:6px;border-bottom:1px solid #e4e7f1}
+ .grid-scroll tbody td {display:block;padding:0;border:0;white-space:normal;align-self:center}
+ .grid-scroll td:nth-child(1) {grid-area:1/2;color:#707589;font-size:11px;text-align:right}
+ .grid-scroll td:nth-child(2) {grid-area:1/1;font-size:12px}
+ .grid-scroll td:nth-child(3) {grid-area:2/1/3/3;min-width:0}
+ .grid-scroll td:nth-child(4) {grid-area:3/1/4/3;color:#686c82}
+ .grid-scroll td:nth-child(6) {text-align:right}
+ .grid-scroll button {padding:0 8px}
+ #review {padding:12px}
+}

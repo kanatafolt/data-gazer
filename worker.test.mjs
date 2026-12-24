@@ -172,3 +172,20 @@ test('release metadata is read-only and independent of video storage', async () 
   assert.deepEqual(await (await get()).json(),[{game:'nte',items:[{title:'News'}],checked_at:'today'}])
   assert.equal((await worker.fetch(new Request(url,{method:'PUT'}),env)).status,405)
 })
+
+test('program candidates include regular uploads and livestreams only while the official channel is current',async()=>{
+  const {db,env}=setup()
+  db.prepare("INSERT INTO channels VALUES('nte',1,'source','{}','{}',unixepoch(),unixepoch(),'a')").run()
+  for (const [kind,type] of [['feed','video'],['live','live'],['short','short']]) {
+    db.prepare("INSERT INTO blocks VALUES('nte',?,0,?)").run(kind,JSON.stringify([
+      {type,id:kind,title:'Ver.1.2予告番組',date:'2026-01-01',actualStartTime:'2026-01-02'},
+      {type,id:'other',title:'雑談'}
+    ]))
+  }
+  const get=async()=> (await worker.fetch(new Request('https://example.org/programs.json'),env)).json()
+  const list=await get()
+  assert.deepEqual(list.map(v=>v.id).sort(),['feed','live'])
+  assert.equal(list[0].actualStartTime,'2026-01-02')
+  db.exec('UPDATE channels SET full_check=0')
+  assert.deepEqual(await get(),[])
+})

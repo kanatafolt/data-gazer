@@ -32,6 +32,361 @@
     "summary": "新地域スネージナヤを開放。古獣の氷原や焔翼の谷などを探索できるようになります。"
   },
   {
+    "game": "genshin",
+    "date": "2026-07-01",
+    "number": "6.7",
+    "name": "帰夏！映影？千霊祭！",
+    "url": "https://www.hoyolab.com/article/45670084"
+  },
+  {
+    "game": "genshin",
+    "date": "2026-05-20",
+    "number": "6.6",
+    "name": "虚空劫灰のプラーナ",
+    "url": "https://www.hoyolab.com/article/45096719"
+  },
+  {
+    "game": "genshin",
+    "date": "2026-04-08",
+    "number": "6.5",
+    "name": "帰逢の翼",
+    "url": "https://www.hoyolab.com/article/44539280"
+  },
+  {
+    "game": "genshin",
+    "date": "2026-02-25",
+    "number": "6.4",
+    "name": "風を捕まえる帰郷者",
+    "url": "https://www.hoyolab.com/article/43935248"
+  },
+  {
+    "game": "genshin",
+    "date": "2026-01-14",
+    "number": "6.3",
+    "name": "冬の夜、ある旅人が",
+    "url": "https://www.hoyolab.com/article/43220659"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-12-03",
+    "number": "6.2",
+    "name": "北の果ての夜想詩",
+    "url": "https://www.hoyolab.com/article/42588332"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-10-22",
+    "number": "6.1",
+    "name": "消えた月光に想いを馳せて",
+    "url": "https://www.hoyolab.com/article/41874586"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-09-10",
+    "number": "6.0",
+    "name": "白銀の浪と蒼林の舞",
+    "url": "https://www.hoyolab.com/article/40980472"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-07-30",
+    "number": "5.8",
+    "name": "染夏！烈日？リゾート満喫！",
+    "url": "https://www.hoyolab.com/article/40271715"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-06-18",
+    "number": "5.7",
+    "name": "あなたがいる時空",
+    "url": "https://www.hoyolab.com/article/39384127"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-05-07",
+    "number": "5.6",
+    "name": "背理",
+    "url": "https://www.hoyolab.com/article/38641236"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-03-26",
+    "number": "5.5",
+    "name": "群炎の還る日",
+    "url": "https://www.hoyolab.com/article/37843579"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-02-12",
+    "number": "5.4",
+    "name": "夢見る月明かり",
+    "url": "https://www.hoyolab.com/article/37005353"
+  },
+  {
+    "game": "genshin",
+    "date": "2025-01-01",
+    "number": "5.3",
+    "name": "灼烈の反魂の詩",
+    "url": "https://www.hoyolab.com/article/35997833"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-11-20",
+    "number": "5.2",
+    "name": "魂と炎のウォーベン",
+    "url": "https://www.hoyolab.com/article/35049952"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-10-09",
+    "number": "5.1",
+    "name": "燃ゆる運命の虹光",
+    "url": "https://www.hoyolab.com/article/34066691"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-08-28",
+    "number": "5.0",
+    "name": "栄華と炎天の途",
+    "url": "https://www.hoyolab.com/article/32547672"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-07-17",
+    "number": "4.8",
+    "name": "陽夏！悪龍？童話の王国！",
+    "url": "https://www.hoyolab.com/article/31136729"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-06-05",
+    "number": "4.7",
+    "name": "永き夢を紡いで",
+    "url": "https://www.hoyolab.com/article/29513513"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-04-24",
+    "number": "4.6",
+    "name": "双界に至る炎、熄えゆく赤夜",
+    "url": "https://www.hoyolab.com/article/27598031"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-03-13",
+    "number": "4.5",
+    "name": "鋒刃、錦を裁つ",
+    "url": "https://www.hoyolab.com/article/25870221"
+  },
+  {
+    "game": "genshin",
+    "date": "2024-01-31",
+    "number": "4.4",
+    "name": "彩る紙鳶、春梳きて"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-12-20",
+    "number": "4.3",
+    "name": "薔薇と銃士",
+    "url": "https://www.hoyolab.com/article/23705134"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-11-08",
+    "number": "4.2",
+    "name": "罪人の円舞曲",
+    "url": "https://www.hoyolab.com/article/22815913"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-09-27",
+    "number": "4.1",
+    "name": "深海に煌めく星たちへ",
+    "url": "https://www.hoyolab.com/article/21888288"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-08-16",
+    "number": "4.0",
+    "name": "ゆえなく煙る霧雨のように",
+    "url": "https://www.hoyolab.com/article/20899860"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-07-05",
+    "number": "3.8",
+    "name": "涼夏！楽園？大秘境！",
+    "url": "https://www.hoyolab.com/article/19815297"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-05-24",
+    "number": "3.7",
+    "name": "決闘！召喚の頂！",
+    "url": "https://www.hoyolab.com/article/18736921"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-04-12",
+    "number": "3.6",
+    "name": "盛典と慧業",
+    "url": "https://www.hoyolab.com/article/17628463"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-03-01",
+    "number": "3.5",
+    "name": "風花の吐息",
+    "url": "https://www.hoyolab.com/article/16668529"
+  },
+  {
+    "game": "genshin",
+    "date": "2023-01-18",
+    "number": "3.4",
+    "name": "織りなす調べ、華更けて",
+    "url": "https://www.hoyolab.com/article/15092878"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-12-07",
+    "number": "3.3",
+    "name": "六処解悟、諸相空無",
+    "url": "https://www.hoyolab.com/article/14189622"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-11-02",
+    "number": "3.2",
+    "name": "虚空の鼓動、熾盛の劫火",
+    "url": "https://www.hoyolab.com/article/13287665"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-09-28",
+    "number": "3.1",
+    "name": "赤砂の王と三人の巡礼者",
+    "url": "https://www.hoyolab.com/article/9396655"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-08-24",
+    "number": "3.0",
+    "name": "黎明を告げる千の薔薇",
+    "url": "https://www.hoyolab.com/article/7148857"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-07-13",
+    "number": "2.8",
+    "name": "常夏！幻夜？奇想曲！",
+    "url": "https://www.hoyolab.com/article/5953033"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-05-31",
+    "number": "2.7",
+    "name": "虞淵に隠されし夢魘",
+    "url": "https://www.hoyolab.com/article/5049793"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-03-30",
+    "number": "2.6",
+    "name": "そよ風、紫苑の庭を偲ぶ",
+    "url": "https://www.hoyolab.com/article/4018890"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-02-16",
+    "number": "2.5",
+    "name": "薄櫻が綻ぶ時",
+    "url": "https://www.hoyolab.com/article/3382152"
+  },
+  {
+    "game": "genshin",
+    "date": "2022-01-05",
+    "number": "2.4",
+    "name": "流るる星霜、華咲きて",
+    "url": "https://www.hoyolab.com/article/1858374"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-11-24",
+    "number": "2.3",
+    "name": "白雪に潜みし影",
+    "url": "https://www.hoyolab.com/article/1444729"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-10-13",
+    "number": "2.2",
+    "name": "霧の海と謎の秘境",
+    "url": "https://www.hoyolab.com/article/1203434"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-09-01",
+    "number": "2.1",
+    "name": "韶光撫月の浮世",
+    "url": "https://www.hoyolab.com/article/791458"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-07-21",
+    "number": "2.0",
+    "name": "鳴神不動、泡影を滅す",
+    "url": "https://www.hoyolab.com/article/578281"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-06-09",
+    "number": "1.6",
+    "name": "真夏！島？大冒険！",
+    "url": "https://www.hoyolab.com/article/420693"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-04-28",
+    "number": "1.5",
+    "name": "塵歌を纏いし扉",
+    "url": "https://www.hoyolab.com/article/328434"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-03-17",
+    "number": "1.4",
+    "name": "風花の招待",
+    "url": "https://www.hoyolab.com/article/248270"
+  },
+  {
+    "game": "genshin",
+    "date": "2021-02-03",
+    "number": "1.3",
+    "name": "明霄、海に昇りて",
+    "url": "https://www.hoyolab.com/article/166287"
+  },
+  {
+    "game": "genshin",
+    "date": "2020-12-23",
+    "number": "1.2",
+    "name": "白亜と黒龍",
+    "url": "https://www.hoyolab.com/article/111972"
+  },
+  {
+    "game": "genshin",
+    "date": "2020-11-11",
+    "number": "1.1",
+    "name": "迫る客星",
+    "url": "https://www.hoyolab.com/article/97323"
+  },
+  {
+    "game": "genshin",
+    "date": "2020-09-28",
+    "number": "1.0",
+    "name": "正式サービス開始"
+  },
+  {
     "game": "star-rail",
     "date": "2026-12-23",
     "number": "4.8",
@@ -72,6 +427,201 @@
     "summary": "二相楽園の開拓クエストと幕間「幻造：聖杯戦争」を追加。遠坂凛やギルガメッシュが登場します。"
   },
   {
+    "game": "star-rail",
+    "date": "2026-06-01",
+    "number": "4.3",
+    "name": "生者、彼岸へ渡りて",
+    "url": "https://www.hoyolab.com/article/45284705"
+  },
+  {
+    "game": "star-rail",
+    "date": "2026-04-22",
+    "number": "4.2",
+    "name": "そして、人々の笑いが響き渡る",
+    "url": "https://www.hoyolab.com/article/44742273"
+  },
+  {
+    "game": "star-rail",
+    "date": "2026-03-25",
+    "number": "4.1",
+    "name": "荒れ狂う暁の空",
+    "url": "https://www.hoyolab.com/article/44325206"
+  },
+  {
+    "game": "star-rail",
+    "date": "2026-02-13",
+    "number": "4.0",
+    "name": "月満ちる時に神はなし",
+    "url": "https://www.hoyolab.com/article/43747924"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-12-17",
+    "number": "3.8",
+    "name": "記憶は夢のプロローグ",
+    "url": "https://www.hoyolab.com/article/42800458"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-11-05",
+    "number": "3.7",
+    "name": "明日は昨日に",
+    "url": "https://www.hoyolab.com/article/42166551"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-09-24",
+    "number": "3.6",
+    "name": "長き夜に再び大地へ",
+    "url": "https://www.hoyolab.com/article/41316670"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-08-13",
+    "number": "3.5",
+    "name": "英雄は死ぬまでに",
+    "url": "https://www.hoyolab.com/article/40516796"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-07-02",
+    "number": "3.4",
+    "name": "破滅へ向かう太陽",
+    "url": "https://www.hoyolab.com/article/39751178"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-05-21",
+    "number": "3.3",
+    "name": "夜明け前に迎える崩落",
+    "url": "https://www.hoyolab.com/article/38894296"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-04-09",
+    "number": "3.2",
+    "name": "安眠の地の花海を歩いて",
+    "url": "https://www.hoyolab.com/article/38119901"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-02-26",
+    "number": "3.1",
+    "name": "始まりの門と終わりの玉座",
+    "url": "https://www.hoyolab.com/article/37292274"
+  },
+  {
+    "game": "star-rail",
+    "date": "2025-01-15",
+    "number": "3.0",
+    "name": "再創紀の凱歌",
+    "url": "https://www.hoyolab.com/article/36354570"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-12-04",
+    "number": "2.7",
+    "name": "八日目の旅立ち",
+    "url": "https://www.hoyolab.com/article/35356638"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-10-23",
+    "number": "2.6",
+    "name": "毘乃昆尼末法筆録",
+    "url": "https://www.hoyolab.com/article/34441802"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-09-10",
+    "number": "2.5",
+    "name": "碧羽飛黄、射られる天狼",
+    "url": "https://www.hoyolab.com/article/33105137"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-07-31",
+    "number": "2.4",
+    "name": "風起雲湧、相見える鋒鋩",
+    "url": "https://www.hoyolab.com/article/31631143"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-06-19",
+    "number": "2.3",
+    "name": "さよなら、ピノコニー",
+    "url": "https://www.hoyolab.com/article/30017112"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-05-08",
+    "number": "2.2",
+    "name": "涙は目覚めの後で",
+    "url": "https://www.hoyolab.com/article/28286762"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-03-27",
+    "number": "2.1",
+    "name": "深淵への狂走",
+    "url": "https://www.hoyolab.com/article/26377561"
+  },
+  {
+    "game": "star-rail",
+    "date": "2024-02-07",
+    "number": "2.0",
+    "name": "真夜中に夢を見るなら",
+    "url": "https://www.hoyolab.com/article/24972208"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-12-27",
+    "number": "1.6",
+    "name": "只人と神の栄冠",
+    "url": "https://www.hoyolab.com/article/23866840"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-11-15",
+    "number": "1.5",
+    "name": "迷離幻夜譚",
+    "url": "https://www.hoyolab.com/article/22991348"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-10-11",
+    "number": "1.4",
+    "name": "冬の夢から目覚めて",
+    "url": "https://www.hoyolab.com/article/22241554"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-08-30",
+    "number": "1.3",
+    "name": "業塵を映す天鏡",
+    "url": "https://www.hoyolab.com/article/21261614"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-07-19",
+    "number": "1.2",
+    "name": "仙骸に果て有り",
+    "url": "https://www.hoyolab.com/article/20133000"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-06-07",
+    "number": "1.1",
+    "name": "銀河漫遊",
+    "url": "https://www.hoyolab.com/article/19140656"
+  },
+  {
+    "game": "star-rail",
+    "date": "2023-04-26",
+    "number": "1.0",
+    "name": "正式サービス開始"
+  },
+  {
     "game": "zenless-zone-zero",
     "date": "2026-12-02",
     "number": "3.4",
@@ -96,12 +646,188 @@
     "summary": "メインストーリーのシーズン3第三章を追加。S級エージェントのクラレッタとロクシーが登場します。"
   },
   {
+    "game": "zenless-zone-zero",
+    "date": "2026-07-29",
+    "number": "3.1",
+    "name": "ロング・グッドバイ",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/165414"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2026-06-17",
+    "number": "3.0",
+    "name": "ある夢に遊ぶ者の告白",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/164775"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2026-05-06",
+    "number": "2.8",
+    "name": "新・エリー都の落日",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/163836"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2026-03-24",
+    "number": "2.7",
+    "name": "英雄は過去に死せず",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/163253"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2026-02-06",
+    "number": "2.6",
+    "name": "いつかの妄想に、アンコール",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/162561"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-12-30",
+    "number": "2.5",
+    "name": "この身に『希望』を灯すとき",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/161728"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-11-26",
+    "number": "2.4",
+    "name": "遥かなる深淵に臨めども",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/161086"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-10-15",
+    "number": "2.3",
+    "name": "いまでも夢を覚えていますか",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/160259"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-09-04",
+    "number": "2.2",
+    "name": "穏やかな夜をよしとせず",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/159176"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-07-16",
+    "number": "2.1",
+    "name": "遅れてきた波の花たちに",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/157696"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-06-06",
+    "number": "2.0",
+    "name": "雲霞の行き着く処",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/156753"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-04-23",
+    "number": "1.7",
+    "name": "涙と過去を埋めて",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/155604"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-03-12",
+    "number": "1.6",
+    "name": "忘却の廃墟にて",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/154662"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2025-01-22",
+    "number": "1.5",
+    "name": "輝きのモーメント",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/129572"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2024-12-18",
+    "number": "1.4",
+    "name": "星流れ、神鳴の奔るが如く",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/127445"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2024-11-06",
+    "number": "1.3",
+    "name": "虚ろに潜む報復劇",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/126739"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2024-09-25",
+    "number": "1.2",
+    "name": "ツール・ド・インフェルノ",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/126054"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2024-08-14",
+    "number": "1.1",
+    "name": "ネズミ色のブルース",
+    "url": "https://zenless.hoyoverse.com/ja-jp/news/125244"
+  },
+  {
+    "game": "zenless-zone-zero",
+    "date": "2024-07-04",
+    "number": "1.0",
+    "name": "新エリー都へようこそ"
+  },
+  {
     "game": "endfield",
     "date": "2026-11-25",
-    "number": "",
+    "number": "1.7",
     "name": "キノコ菌グ！？君との大冒険！",
     "url": "https://endfield.gryphline.com/ja-jp/news/0740",
     "summary": "探索任務「キノコに近づく」とサブ任務「おつかれパーティー」などを追加。ケーちゃんとミミノが登場します。"
+  },
+  {
+    "game": "endfield",
+    "date": "2026-10-15",
+    "number": "1.6",
+    "name": "丹青渡"
+  },
+  {
+    "game": "endfield",
+    "date": "2026-09-02",
+    "number": "1.5",
+    "name": "雪氷の幽夢",
+    "weekOnly": true
+  },
+  {
+    "game": "endfield",
+    "date": "2026-07-16",
+    "number": "1.4",
+    "name": "向淵行",
+    "weekOnly": true
+  },
+  {
+    "game": "endfield",
+    "date": "2026-06-05",
+    "number": "1.3",
+    "name": "拾遺散記"
+  },
+  {
+    "game": "endfield",
+    "date": "2026-04-17",
+    "number": "1.2",
+    "name": "春の暁、訪れし時"
+  },
+  {
+    "game": "endfield",
+    "date": "2026-03-12",
+    "number": "1.1",
+    "name": "潮起ち、故淵離る"
+  },
+  {
+    "game": "endfield",
+    "date": "2026-01-22",
+    "number": "1.0",
+    "name": "正式サービス開始"
   },
   {
     "game": "nte",
@@ -134,5 +860,24 @@
     "name": "霧月夜に星還りて",
     "url": "https://nte.perfectworld.com/jp/article/news/gamenews/20260817/263606.html",
     "summary": "本編ストーリー「霧の巣遊戯」を追加。限定Sランクキャラクター「残虹」が登場します。"
+  },
+  {
+    "game": "nte",
+    "date": "2026-07-08",
+    "number": "1.2",
+    "name": "九百九十九夜",
+    "url": "https://nte.perfectworld.com/jp/article/news/gamenews/20260706/263026.html"
+  },
+  {
+    "game": "nte",
+    "date": "2026-06-03",
+    "number": "1.1",
+    "name": "夢巡る回廊"
+  },
+  {
+    "game": "nte",
+    "date": "2026-04-29",
+    "number": "1.0",
+    "name": "正式サービス開始"
   }
 ]

@@ -1,6 +1,5 @@
 const $=s=>document.querySelector(s)
 const search=$('input[type=search]')
-const dialog=$('#details')
 const weeks=$('#weeks')
 const initial=(date=today())=>Math.max(monday(date)-7,monday(date.slice(0,7)+'-01'))
 const short=d=>iso(d).slice(5).replace('-','/')
@@ -40,47 +39,18 @@ function filters() {
     return b
   }))
 }
-function details(r,show) {
-  const source=r.base || r
-  $('#detail-game').replaceChildren(badge(channel(r.game)),games[r.game])
-  const body=$('#body')
-  const title=element('h2',caption(r,r.base && show))
-  title.id='detail-name'
-  body.replaceChildren(title)
-  if (!r.base && r.thumbnail?.startsWith('https://')) body.append(image(r.thumbnail))
-  const dates=element('dl')
-  for (const [label,week] of [[r.base?'更新予想':r.estimated?'更新週（推定）':'更新日',r.week],['予告番組予想',r.week-14]]) {
-    const row=element('div')
-    if (show===(week!==r.week)) row.className='selected'
-    row.append(element('dt',label),element('dd',week===r.week && r.date?r.date.replaceAll('-','/'):iso(week).slice(0,4)+'年 '+span(week)))
-    dates.append(row)
-  }
-  body.append(dates)
-  if (r.base) {
-    body.append(element('div',number(source)+'「'+source.name+'」の更新週から'+r.n*6+'週間後を予想しています。番号・名称・内容は未確認です。','description'))
-  } else {
-    body.append(element('div',r.summary,'description'))
-    if (r.estimated) body.append(element('div','更新日は未確認のため、公式記事の公開週を表示しています。','hint'))
-  }
-  const article=link({...source,title:source.name,kind:'patch'})
-  article.textContent=(r.base?'予想の基準にした公式記事':'公式の更新記事を読む')+' ↗'
-  body.append(article)
-  if (r.base) {
-    const recent=element('button','基準のバージョン詳細を見る')
-    recent.onclick=()=>details(source,false)
-    body.append(recent)
-  }
-  if (!dialog.open) dialog.showModal()
-}
-function card(r,show,archive=false) {
-  const b=element('button','', 'version-card '+(show?'show':r.base?'forecast':r.estimated?'estimate':'release'))
+function card(r,event={},archive=false) {
+  const {show,program,replay}=event
+  const url=show?(program && 'https://www.youtube.com/watch?v='+(replay || program.id)):r.url
+  const title=caption(r,show,program)
+  const b=url?link({game:r.game,title,url,kind:'patch'}):element('div')
+  b.className='version-card '+(show?'show':r.base?'forecast':r.estimated?'estimate':'release')
   const text=element('span')
   const meta=element('small',games[r.game])
-  if (archive) meta.append('　'+(r.date?.replaceAll('-','/') || span(r.week)+' 推定'))
-  text.append(meta,element('span',caption(r,show)))
-  if (r.estimated && !show) b.title='公式記事の公開週から推定'
+  if (archive) meta.append('　'+(r.date && !r.weekOnly?r.date.replaceAll('-','/'):iso(r.week).slice(0,4)+'/'+span(r.week)+' 推定'))
+  text.append(meta,element('span',title))
+  if (archive && r.summary) text.append(element('span',r.summary,'summary'))
   b.append(badge(channel(r.game)),text)
-  b.onclick=()=>details(r,show)
   return b
 }
 // A week spanning two months is the first week of the month containing Sunday.
@@ -143,16 +113,13 @@ function render() {
     row.append(date)
     const slot=element('div','','slot')
     const entries=selected.filter(e=>e.week===d).sort((a,b)=>Number(a.show)-Number(b.show))
-    for (const e of entries) slot.append(card(e.version,e.show))
+    for (const e of entries) slot.append(card(e.version,e))
     if (!entries.length) slot.append(element('span','—','blank'))
     row.append(slot)
     fragment.append(row)
   }
   weeks.replaceChildren(fragment)
   weeks.hidden=!selected.length
-  const empty=$('#empty')
-  empty.hidden=!!selected.length
-  empty.textContent=search.value?'検索条件に合うバージョンはありません。':'更新週を特定できるバージョン情報がまだありません。'
   heading()
   $('#range').hidden=!selected.length
   if (selected.length) {
@@ -163,20 +130,25 @@ function render() {
     jump(first,true)
   }
   $('#history-title').hidden=!historyRows.length
-  $('#history').replaceChildren(...historyRows.map(r=>card(r,false,true)))
+  $('#history').replaceChildren(...historyRows.map(r=>card(r,{},true)))
 }
 async function load(manual=false) {
   const sync=$('#sync')
   if (sync.disabled) return
   sync.disabled=true
   try {
-    const res=await fetch($('meta[name=api]').content)
-    if (!res.ok) throw Error()
-    const data=await res.json()
+    const api=$('meta[name=api]').content
+    const [articles,programs]=await Promise.allSettled([api,new URL('/programs.json',api)].map(async url=>{
+      const res=await fetch(url)
+      if (!res.ok) throw Error()
+      return res.json()
+    }))
+    if (articles.status==='rejected' && programs.status==='rejected') throw Error()
+    const data=articles.value || []
     for (const c of data) if (channel(c.game)) channel(c.game).icon=c.icon
     list=versions(records,data)
-    events=calendar(list)
-    const next=JSON.stringify(list)
+    events=calendar(list,programs.value || [])
+    const next=JSON.stringify(events)
     $('#sync-note').textContent=manual?(next===stamp?'最新版です':'更新しました'):''
     stamp=next
     filters()
@@ -185,7 +157,6 @@ async function load(manual=false) {
     $('#sync-note').textContent='更新確認に失敗。保存済みの情報を表示しています'
   } finally { sync.disabled=false }
 }
-$('#close').onclick=()=>dialog.close()
 $('#prev').onclick=()=>moveMonth(-1)
 $('#next').onclick=()=>moveMonth(1)
 $('#current').onclick=()=>jump(monday(today()))

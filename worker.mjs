@@ -181,6 +181,15 @@ async function serve(request, db) {
   if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path === '/programs.json') {
+    // Derive the small candidate list from the same expiring data as Reel Shelf.
+    const {results}=await db.prepare(`SELECT game,video_id AS id,title,published AS date,
+      metadata->>'actualStartTime' AS actualStartTime,metadata->>'scheduledStartTime' AS scheduledStartTime,
+      description_preview LIKE '%技術的な問題%' AS corrected
+      FROM official_videos WHERE video_type IN ('live','video')
+      AND (title LIKE '%番組%' OR title LIKE '%開発者日誌%' OR title LIKE '%情報解禁生放送%')`).all()
+    return reply(JSON.stringify(results))
+  }
   if (path === '/releases.json') {
     const {results} = await db.prepare(`SELECT s.game, s.items, s.checked_at, c.meta->>'icon' AS icon
       FROM release_shelves s LEFT JOIN channels c ON c.game=s.game AND c.${active}

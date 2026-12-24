@@ -23,7 +23,7 @@ function versions(records,feed) {
       const [,number,name]=match
       const found=list.find(r=>r.game===game && (r.url===item.url || (number?r.number===number:r.name===name)))
       if (found) {
-        if (found.url===item.url) found.thumbnail=item.thumbnail
+        if (!found.url) found.url=item.url
         continue
       }
       const week=monday(item.published.slice(0,10))
@@ -31,8 +31,8 @@ function versions(records,feed) {
       const related=items.filter(a=>a.url!==item.url && (a.title.includes('「'+name+'」') ||
         (number && a.title.split('Ver.')[1]?.match(/^[\d.]+/)?.[0]===number)) &&
         !/メンテナンス|事前ダウンロード|不具合|予告番組/.test(a.title))
-      list.push({game,number,name,week,estimated:true,url:item.url,thumbnail:item.thumbnail,
-        summary:related.length?'関連する公式告知：'+related.slice(0,3).map(a=>a.title).join(' ／ '):'更新内容は公式記事でご確認ください。'})
+      list.push({game,number,name,week,estimated:true,url:item.url,
+        summary:related.length?'関連する公式告知：'+related.slice(0,3).map(a=>a.title).join(' ／ '):''})
     }
   }
   return list.sort((a,b)=>b.week-a.week)
@@ -53,9 +53,9 @@ function predict(number,steps) {
   }
   return options.join('/')
 }
-function caption(r,show) {
+function caption(r,show,program) {
   const version=r.number?'Ver.'+r.number:''
-  if (show) return [version,'予告番組 (予想)'].filter(Boolean).join(' ')
+  if (show) return [version,program?'予告番組':'予告番組 (予想)'].filter(Boolean).join(' ')
   if (r.base) return (version || '更新')+' (予想)'
   return [version,r.name].filter(Boolean).join(' ')
 }
@@ -63,7 +63,59 @@ function shiftMonth(month,delta) {
   const [year,m]=month.split('-').map(Number)
   return new Date(Date.UTC(year,m-1+delta,1)).toISOString().slice(0,7)
 }
-function calendar(list) {
+// Match only full Japanese update programs, not trailers or countdown streams.
+function identify(video) {
+  const t=video.title.normalize('NFKC').replace(/\s/g,'')
+  if (/ハイライト|切り抜き|ダイジェスト|ベータ|テスト|直前|前夜祭|ミニ特番|同時視聴|振り返り/.test(t)) return
+  const match=t.match(/Ver\.?(\d+\.\d+)/i)
+  if (video.game==='star-rail' && t.includes('発車アナウンス情報解禁生放送')) return '1.0'
+  if (video.game==='endfield') {
+    if (t.endsWith('開発者日誌') && video.date.startsWith('2026-03-01')) return '1.1'
+    if (!/予告(?:特別)?番組/.test(t)) return
+    if (t.includes('リリース予告')) return '1.0'
+    // Some programs tease another version as well. Use the named update or its time window.
+    if (t.includes('バージョン')) return match?.[1] || '*'
+  }
+  if (video.game==='genshin') {
+    const luna=t.match(/Luna(V?I{1,3}|IV|V)」予告番組/i)
+    if (luna) return '6.'+['I','II','III','IV','V','VI','VII','VIII'].indexOf(luna[1].toUpperCase())
+    if (t.includes('情報番組')) return match?.[1]
+  }
+  if (/リリース予告番組/.test(t)) return '1.0'
+  if (t.includes('予告番組')) return match?.[1]
+}
+
+function attachPrograms(events,videos) {
+  const shows=events.filter(e=>e.show)
+  for (const v of videos) {
+    if (!/^[\w-]{11}$/.test(v.id)) continue
+    const date=v.actualStartTime || v.scheduledStartTime || v.date
+    const day=Math.floor((Date.parse(date)+9*3600000)/dayMs)
+    if (!Number.isFinite(day)) continue
+    const key=identify({...v,date:iso(day)})
+    if (!key) continue
+    const candidates=shows.filter(({version:r})=>{
+      if (v.game!==r.game) return false
+      const delta=r.week-day
+      if (delta < -6 || delta>35) return false
+      if (key==='*') return r.base || !v.title.includes('「') || v.title.includes('「'+r.name+'」')
+      return r.number.split('/').includes(key)
+    })
+    const event=candidates.sort((a,b)=>Math.abs(a.version.week-12-day)-Math.abs(b.version.week-12-day))[0]
+    if (!event) continue
+    // Prefer an actual livestream for the date. Use the corrected upload for interrupted streams.
+    const score=v.actualStartTime?3:v.scheduledStartTime?1:2
+    if (v.corrected) event.replay=v.id
+    if (!event.program || score>event.program.score) {
+      event.program={id:v.id,score,date:iso(day)}
+      event.week=monday(iso(day))
+      if (event.version.base && key!=='*') event.version.number=key
+    }
+  }
+  return events.filter(e=>!e.show || e.program || e.version.base || e.version.week>=monday(today()))
+}
+
+function calendar(list,videos=[]) {
   const events=[]
   const latest=new Set()
   function add(version) {
@@ -77,6 +129,6 @@ function calendar(list) {
       add({game:r.game,week:r.week+42*n,base:r,n,number:predict(r.number,n),name:''})
     }
   }
-  return events
+  return attachPrograms(events,videos)
 }
 export {monday,iso,versions,calendar,predict,caption,shiftMonth}

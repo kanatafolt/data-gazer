@@ -1,4 +1,4 @@
-.week-tools,.week-tools .controls,.key,.key span,.week,.version-card,.detail-top,#detail-game,#body dl div {display:flex;align-items:center}
+.week-tools,.week-tools .controls,.key,.key span,.week,.version-card {display:flex;align-items:center}
 .week-tools {gap:14px;flex-wrap:wrap;margin:22px 0 16px}
 #range {min-width:105px;margin:0;text-align:center;font-size:16px}
 #current {border:1px solid #dedfeb;background:white;border-radius:10px;height:36px;padding:0 15px;font-size:13px}
@@ -17,29 +17,16 @@
 .slot,#history {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .slot {flex:1;min-width:0;padding:10px;min-height:46px}
 .blank {align-self:center;color:#c2c6d5;padding-left:12px}
-.version-card {--tone:#087364;--paint:#e5f7f3;height:auto;gap:10px;text-align:left;justify-content:start;padding:10px 12px;color:#252743;font-size:14px;line-height:1.5;background:var(--paint);border:1px solid transparent;border-left:4px solid var(--tone);border-radius:10px;overflow-wrap:anywhere}
+.version-card {--tone:#087364;--paint:#e5f7f3;height:auto;gap:10px;text-align:left;font-weight:bold;justify-content:start;padding:10px 12px;color:#252743;font-size:14px;line-height:1.5;background:var(--paint);border:1px solid transparent;border-left:4px solid var(--tone);border-radius:10px;overflow-wrap:anywhere}
 .version-card small {display:block;font-size:11px;color:var(--tone);margin-bottom:2px}
 .version-card.forecast,.version-card.estimate {--tone:#6040c1;--paint:#f1edff}
 .version-card.show {--tone:#955215;--paint:#fff3e2}
-.version-card:hover {color:var(--tone);border-color:var(--tone)}
+a.version-card:hover {color:var(--tone);border-color:var(--tone)}
 #history-title {margin:34px 0 16px;font-size:19px}
 #history .version-card {background:white;border-color:#e0e3ed;border-width:1px}
-#history .version-card:hover {border-color:var(--tone)}
-#empty {text-align:center;color:#656979;margin:24px auto}
-#empty button {margin:auto;color:var(--accent)}
-#details {width:min(510px,94vw);padding:22px}
-.detail-top {justify-content:space-between;gap:8px}
-#detail-game {font-size:14px;font-weight:bold;gap:10px}
-#close {width:34px;height:34px;background:#f1f2fa;border-radius:50%;font-size:23px}
-#detail-name {display:block;font-size:20px;margin:16px 0}
-#body img {display:block;width:100%;max-height:240px;object-fit:contain;border-radius:10px}
-#body dl div {justify-content:space-between;font-size:13px;padding:10px;gap:10px;border-radius:8px}
-#body dd {margin:0;font-weight:bold;text-align:right}
-#body .selected {background:#f0ecff;color:#5237b9}
-.description {font-size:14px;line-height:1.85}
-#body .hint {margin-top:10px;color:#686d81;font-size:12px}
-#body a {display:block;text-align:center;padding:12px 8px;margin-top:18px;font-weight:bold;background:var(--accent);color:white;border-radius:10px}
-#body button {margin:8px auto 0}
+#history a.version-card:hover {border-color:var(--tone)}
+.version-card .summary {display:block;margin-top:5px;color:#61647b;font-size:12px;font-weight:normal}
+a.version-card:focus-visible {outline-offset:-3px}
 @media(max-width:1000px){
  .slot,#history {grid-template-columns:repeat(2,minmax(0,1fr))}
  .week-date {width:122px}

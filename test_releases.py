@@ -186,6 +186,10 @@ class Storage(unittest.TestCase):
             out = Path(path) / "site"
             build(out, "https://data-gazer-official.example.workers.dev")
             shelf = out / "release-shelf"
+            for notice in [shelf / "privacy.html", shelf.parent / "privacy.html"]:
+                content = notice.read_text()
+                self.assertLess(content.index('id="back"'), content.index('back.href ='))
+                self.assertLess(content.index('back.href ='), content.index('<h1>'))
             self.assertIn("Release Shelf に戻る", (shelf / "privacy.html").read_text())
             self.assertIn("kind=patch", (shelf / "updates/index.html").read_text())
             self.assertFalse((shelf / "schedule.js").exists())

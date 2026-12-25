@@ -12,6 +12,10 @@ def build(output, endpoint):
     if not re.fullmatch(r"https://data-gazer-official\.[a-z0-9-]+\.workers\.dev", endpoint):
         raise ValueError("Unexpected API endpoint")
     shutil.copytree(ROOT / "site", output)
+    # Set the return URL as soon as the back link exists, before it can be clicked.
+    script = (output / "privacy.js").read_text()
+    for notice in (output / "privacy.html", output / "release-shelf/privacy.html"):
+        notice.write_text(notice.read_text().replace("<!-- return-page -->", f"<script>\n{script}</script>"))
     build_releases(output, endpoint)
     shelf = output / "reel-shelf"
     template = (shelf / "index.html").read_text()

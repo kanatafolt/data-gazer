@@ -190,12 +190,13 @@ test('program candidates include regular uploads and livestreams only while the 
   assert.deepEqual(await get(),[])
 })
 
-test('X returns selected IDs as strings, categories and active channel icons only', async () => {
+test('media articles appear for each matching game, separate from official feeds', async () => {
   const {db,env} = setup()
-  db.exec(`INSERT INTO channels VALUES('genshin',0,'cid','{"icon":"image"}','{}',unixepoch(),unixepoch(),'rev');
-           INSERT INTO x_posts VALUES('2135933488113107282','genshin','art');`)
-  const get=async()=> (await worker.fetch(new Request('https://example.org/x.json'),env)).json()
-  assert.deepEqual(await get(),[{game:'genshin',icon:'image',items:[{id:'2135933488113107282',kind:'art'}]}])
-  db.exec('UPDATE channels SET full_check=0')
-  assert.equal((await get())[0].icon,null)
+  for (const [i,game] of ['genshin','nte','endfield'].entries())
+    db.prepare("INSERT INTO channels VALUES(?,?,?,'{}','{}',unixepoch(),unixepoch(),'rev')").run(game,i,game)
+  const item={games:['genshin','nte'],kind:'famitsu',url:'https://www.famitsu.com/article/202612/97895'}
+  db.prepare("INSERT INTO media_articles VALUES(?,?,?)").run(item.url,'2026-12-25',JSON.stringify(item))
+  const result=await worker.fetch(new Request('https://example.org/media.json'),env)
+  assert.deepEqual((await result.json()).map(r=>r.items),[[item],[item],[]])
+  assert.equal((await worker.fetch(new Request('https://example.org/x.json'),env)).status,404)
 })

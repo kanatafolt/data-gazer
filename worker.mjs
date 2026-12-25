@@ -181,10 +181,15 @@ async function serve(request, db) {
   if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
-  if (path === '/x.json') {
-    const {results}=await db.prepare(`SELECT c.game, CASE WHEN c.${active} THEN c.meta->>'icon' END AS icon,
-      (SELECT json_group_array(json_object('id',id,'kind',kind)) FROM x_posts WHERE game=c.game) AS items
-      FROM channels c ORDER BY c.position`).all()
+  if (path === '/media.json') {
+    const {results}=await db.prepare(`WITH ranked AS (
+      SELECT j.value AS game,item,row_number() OVER (PARTITION BY j.value ORDER BY published DESC,url) AS pos
+      FROM media_articles,json_each(item,'$.games') j
+    )
+    SELECT c.game, CASE WHEN c.${active} THEN c.meta->>'icon' END AS icon,
+      json_group_array(json(r.item)) FILTER (WHERE r.item IS NOT NULL) AS items
+    FROM channels c LEFT JOIN ranked r ON c.game=r.game AND r.pos<=300
+    GROUP BY c.game ORDER BY c.position`).all()
     return reply(JSON.stringify(results.map(row=>({...row,items:JSON.parse(row.items)}))))
   }
   if (path === '/programs.json') {

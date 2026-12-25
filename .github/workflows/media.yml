@@ -1,0 +1,44 @@
+name: Sync media articles
+on:
+  schedule:
+    - cron: '52 * * * *'
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: Include recent Famitsu and Dengeki archives
+        type: boolean
+        default: false
+      dry_run:
+        description: Check without saving
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+concurrency:
+  group: data-gazer-media
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest test_media
+      - name: Collect media articles
+        env:
+          WRITE: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          args=()
+          if [[ "$WRITE" == true ]]; then args+=(--write); fi
+          if [[ "$BOOTSTRAP" == true ]]; then args+=(--bootstrap); fi
+          python -m gazer.media_sync "${args[@]}"

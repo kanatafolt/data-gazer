@@ -1,5 +1,8 @@
 const $ = selector => document.querySelector(selector)
-const categories = {
+const media = document.body.dataset.page==='media'
+const categories = media ? {
+  automaton:'AUTOMATON', famitsu:'ファミ通.com', dengeki:'電撃オンライン', gamer4:'4Gamer.net'
+} : {
   patch:'バージョン更新', gacha:'ガチャ', event:'イベント',
   maintenance:'メンテナンス', update:'その他の更新', other:'お知らせ'
 }
@@ -79,7 +82,9 @@ function card(row) {
   title.append(fresh,a)
   const time = element('time',row.published.slice(0,16).replaceAll('-','.').replace('T',' '))
   time.dateTime = row.published
-  info.append(element('b',games[row.game]),title,time)
+  const label = media && !game && (mode==='latest' || (mode==='categories' && kind))
+    ? row.games.map(id=>games[id]).join('・') : games[row.game]
+  info.append(element('b',label),title,time)
   tile.append(art,info)
   return tile
 }
@@ -133,7 +138,7 @@ function categoryLink(c,key,label) {
 
 function fillTabs(tabs,c,keys) {
   const strip = element('div')
-  for (const key of keys) strip.append(categoryLink(c,key,categories[key] || '全カテゴリ'))
+  for (const key of keys) strip.append(categoryLink(c,key,categories[key] || (media?'全メディア':'全カテゴリ')))
   tabs.replaceChildren(strip)
 }
 
@@ -179,7 +184,7 @@ function shelf(c,items,key) {
 function collection(c,items) {
   const group = element('div','','collection')
   const tabs = element('nav','','mini-tabs')
-  tabs.setAttribute('aria-label',games[c.game]+'・カテゴリ選択')
+  tabs.setAttribute('aria-label',games[c.game]+(media?'・メディア選択':'・カテゴリ選択'))
   const keys = Object.keys(categories).filter(k=>items.some(r=>r.kind===k))
   fillTabs(tabs,c,keys)
   group.append(gameTitle(c),tabs)
@@ -196,12 +201,20 @@ function render() {
   const grouped = mode==='categories' && !kind
   const detail = mode==='categories' && Boolean(kind)
   const terms = normalize(search.value).split(/\s+/)
-  const items = rows.filter(r=>
+  for (const a of document.querySelectorAll('#profiles a')) {
+    if (a.dataset.game===game) a.setAttribute('aria-current','true')
+    else a.removeAttribute('aria-current')
+  }
+  let items = rows.filter(r=>
     (!game || game===r.game) && (!kind || kind===r.kind) &&
     terms.every(t=>normalize(games[r.game]+' '+r.title+' '+categories[r.kind]).includes(t)))
+  // Multi-title stories belong on each game's shelf but appear once in a flat list.
+  if (media && !game && mode!=='games' && !grouped) {
+    items = [...new Map(items.map(r=>[r.url,r])).values()]
+  }
   if (oldest) items.reverse()
   for (const a of document.querySelectorAll('.shelf-tabs a')) {
-    a.search = !a.pathname.endsWith('/all/') ? params({mode:'',kind:'',order:'',q:''}) : params({mode:'',kind})
+    a.search = a.pathname!==location.pathname ? params({mode:'',kind:'',order:'',q:''}) : params({mode:'',kind})
   }
   mark('#filters',feed.indexOf(selected)+1)
   for (const b of $('#tabs').children) b.setAttribute('aria-pressed',mode===b.dataset.mode)
@@ -271,6 +284,19 @@ async function load(manual=false) {
   }
 }
 
+const profiles = $('#profiles')
+if (profiles) {
+  profiles.ontoggle=()=>{
+    if (profiles.open) profiles.querySelector('div').scrollIntoView({block:'nearest'})
+  }
+  document.addEventListener('click',e=>{if (!profiles.contains(e.target)) profiles.open=false})
+  document.addEventListener('keydown',e=>{
+    if (e.key==='Escape' && profiles.open) {
+      profiles.open=false
+      profiles.querySelector('summary').focus()
+    }
+  })
+}
 readState()
 for (const button of $('#tabs').children) {
   button.onclick = () => navigate({mode:button.dataset.mode,kind:'',order:''})

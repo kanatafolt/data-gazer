@@ -194,11 +194,14 @@ class Storage(unittest.TestCase):
             self.assertIn("kind=patch", (shelf / "updates/index.html").read_text())
             self.assertFalse((shelf / "schedule.js").exists())
             self.assertIn("../versions/", (shelf / "schedule/index.html").read_text())
-            for folder in ("all", "x", "versions"):
+            for folder in ("all", "media", "versions"):
                 html = (out / "release-shelf" / folder / "index.html").read_text()
-                self.assertIn("/x.json" if folder == "x" else "/releases.json", html)
+                self.assertIn("/media.json" if folder == "media" else "/releases.json", html)
                 self.assertIn("theme.js", html)
-                self.assertIn("公式X", html)
+                self.assertIn("メディア記事", html)
+                self.assertNotIn("../x/", html)
+                self.assertEqual(html.count('href="https://x.com/'), 13 if folder == "all" else 0)
+                self.assertNotIn("twitter.com", html)
                 self.assertNotIn(chr(0x2197), html)
                 self.assertIn('href="../privacy.html"', html)
                 self.assertIn('バージョン情報', html)

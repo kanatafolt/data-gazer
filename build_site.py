@@ -1,6 +1,7 @@
 """Publish static assets only. No D1 or YouTube credentials are needed."""
 
 import hashlib
+import json
 import re
 import shutil
 from pathlib import Path
@@ -42,30 +43,36 @@ def build_releases(output, endpoint):
     common = shelf / "common.js"
     helpers = common.read_text()
     common.unlink()
-    for folder, title in (("all", "公式記事"), ("x", "公式X"), ("versions", "バージョン情報")):
+    profiles = json.loads((ROOT / "shared/profiles.json").read_text())
+    names = json.loads(games)
+    links = ''.join(f'<a href="https://x.com/{handle}" target="_blank" rel="noopener noreferrer" '
+                    f'data-game="{game}">{names[game]}<small>@{handle}</small></a>'
+                    for game, handle in profiles.items())
+    articles = shelf / "articles.html"
+    for folder, title in (("all", "公式記事"), ("media", "メディア記事"), ("versions", "バージョン情報")):
         versions = folder == "versions"
-        app = shelf / ("app.js" if folder == "all" else f"{folder}.js")
+        app = shelf / ("versions.js" if versions else "app.js")
         model = ""
         if versions:
             records = (ROOT / "shared/versions.json").read_text()
             weeks = (ROOT / "shared/weeks.mjs").read_text().split("export {")[0]
             model = f"const records = {records};\n{weeks}\n"
-        elif folder == "x":
-            config = (ROOT / "shared/x.json").read_text()
-            model = f"const xConfig = {config};\n"
-        app.write_text(f"const games = {games};\n" + helpers + model + app.read_text())
-        content = shelf / {"versions": "weeks.html", "x": "x.html", "all": "articles.html"}[folder]
+        if folder != "media":
+            app.write_text(f"const games = {games};\n" + helpers + model + app.read_text())
+        content = shelf / "weeks.html" if versions else articles
         target = shelf / folder
         target.mkdir()
         html = template.replace("PAGE_TITLE", title).replace("PAGE_KEY", folder)
         html = html.replace(f'href="../{folder}/"', f'href="../{folder}/" aria-current="page"')
         html = html.replace("<!-- content -->", content.read_text())
-        content.unlink()
-        if folder == "x":
-            html = (html.replace("../app.js", "../x.js").replace("/releases.json", "/x.json")
-                    .replace("見出し・ゲーム名", "ゲーム名・カテゴリ・アカウント")
-                    .replace("公式記事の見出しを自動分類しています。画像は各配信元から読み込みます。記事の公開日とゲーム内の開催日は異なります。",
-                             "公式Xの告知や記念イラストを自動分類しています。投稿はXの公式埋め込みで表示します。"))
+        if folder == "all":
+            html = html.replace("<!-- profiles -->", '<details id="profiles"><summary>公式X一覧</summary>'
+                                f'<div>{links}</div></details>')
+        if folder == "media":
+            html = (html.replace("/releases.json", "/media.json").replace("カテゴリ", "メディア")
+                    .replace("見出し・ゲーム名", "見出し・ゲーム名・媒体名"))
+            html = re.sub(r'<p class="menu-note">.*?</p>',
+                          '<p class="menu-note">ゲームメディアの見出しから関連タイトルを判定しています。画像は各配信元から読み込みます。</p>', html)
         if versions:
             html = (html.replace("../app.js", "../versions.js")
                     .replace("見出し・ゲーム名", "バージョン・ゲーム名")
@@ -75,6 +82,8 @@ def build_releases(output, endpoint):
             digest = hashlib.sha256((target / asset).read_bytes()).hexdigest()[:16]
             html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
         (target / "index.html").write_text(html)
+    articles.unlink()
+    (shelf / "weeks.html").unlink()
     redirect = (output / "index.html").read_text().replace("./reel-shelf/official/", "./all/")
     (shelf / "index.html").write_text(redirect.replace("Reel Shelf", "Release Shelf"))
 

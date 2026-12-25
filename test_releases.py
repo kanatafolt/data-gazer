@@ -190,9 +190,12 @@ class Storage(unittest.TestCase):
             self.assertIn("kind=patch", (shelf / "updates/index.html").read_text())
             self.assertFalse((shelf / "schedule.js").exists())
             self.assertIn("../versions/", (shelf / "schedule/index.html").read_text())
-            for folder in ("all", "versions"):
+            for folder in ("all", "x", "versions"):
                 html = (out / "release-shelf" / folder / "index.html").read_text()
-                self.assertIn("/releases.json", html)
+                self.assertIn("/x.json" if folder == "x" else "/releases.json", html)
+                self.assertIn("theme.js", html)
+                self.assertIn("公式X", html)
+                self.assertNotIn(chr(0x2197), html)
                 self.assertIn('href="../privacy.html"', html)
                 self.assertIn('バージョン情報', html)
                 self.assertNotIn('href="../updates/"', html)

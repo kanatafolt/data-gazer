@@ -189,3 +189,13 @@ test('program candidates include regular uploads and livestreams only while the 
   db.exec('UPDATE channels SET full_check=0')
   assert.deepEqual(await get(),[])
 })
+
+test('X returns selected IDs as strings, categories and active channel icons only', async () => {
+  const {db,env} = setup()
+  db.exec(`INSERT INTO channels VALUES('genshin',0,'cid','{"icon":"image"}','{}',unixepoch(),unixepoch(),'rev');
+           INSERT INTO x_posts VALUES('2135933488113107282','genshin','art');`)
+  const get=async()=> (await worker.fetch(new Request('https://example.org/x.json'),env)).json()
+  assert.deepEqual(await get(),[{game:'genshin',icon:'image',items:[{id:'2135933488113107282',kind:'art'}]}])
+  db.exec('UPDATE channels SET full_check=0')
+  assert.equal((await get())[0].icon,null)
+})

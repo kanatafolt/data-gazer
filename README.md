@@ -21,9 +21,11 @@ Reel Shelf のヘッダーにある「攻略」から専用ページを開きま
 
 ## Release Shelf
 
-[公式記事](https://kanatafolt.github.io/data-gazer/release-shelf/all/) · [バージョン更新](https://kanatafolt.github.io/data-gazer/release-shelf/all/?kind=patch) · [バージョン情報](https://kanatafolt.github.io/data-gazer/release-shelf/versions/)
+[公式記事](https://kanatafolt.github.io/data-gazer/release-shelf/all/) · [公式X](https://kanatafolt.github.io/data-gazer/release-shelf/x/) · [バージョン情報](https://kanatafolt.github.io/data-gazer/release-shelf/versions/)
 
 [記事の取得先・見出しの分類と保存形式](RELEASES.md) を参照してください。動画とは独立した [GitHub Actions](.github/workflows/releases.yml) で収集します。
+
+[公式Xの収集](RELEASES.md#公式x) は記事や動画から独立して動きます。両サイトの左上メニューで、端末に合わせる・ライト・ダークを選択できます。設定は同じブラウザの両サイトで共通です。
 
 ## 収集と更新
 

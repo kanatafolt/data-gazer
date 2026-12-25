@@ -201,7 +201,7 @@ function render() {
     terms.every(t=>normalize(games[r.game]+' '+r.title+' '+categories[r.kind]).includes(t)))
   if (oldest) items.reverse()
   for (const a of document.querySelectorAll('.shelf-tabs a')) {
-    a.search = a.pathname.endsWith('/versions/') ? params({mode:'',kind:'',order:'',q:''}) : params({mode:'',kind})
+    a.search = !a.pathname.endsWith('/all/') ? params({mode:'',kind:'',order:'',q:''}) : params({mode:'',kind})
   }
   mark('#filters',feed.indexOf(selected)+1)
   for (const b of $('#tabs').children) b.setAttribute('aria-pressed',mode===b.dataset.mode)

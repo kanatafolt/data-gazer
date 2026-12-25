@@ -1,0 +1,26 @@
+{
+  "accounts": {
+    "genshin": "Genshin_7",
+    "star-rail": "houkaistarrail",
+    "zenless-zone-zero": "ZZZ_JP",
+    "endfield": "AKEndfieldJP",
+    "nte": "NTE_JP",
+    "azur-promilia": "AzurPromilia_JP",
+    "silver-palace": "SilverPalace_JA",
+    "petit-planet": "PetitPlanet_JP",
+    "chaos-zero-nightmare": "CZN_Official_JP",
+    "nexus-anima": "houkaina",
+    "ananta": "Ananta_JP",
+    "astra-oratio": "Asora_JP",
+    "fareidolia": "Fareidolia_JP"
+  },
+  "categories": {
+    "art": ["記念イラスト", "イラスト", "描き下ろし", "描きおろし", "壁紙", "誕生日", "生誕祭", "バースデー", "Happy Birthday", "記念壁紙", "キービジュアル公開", "年賀状", "クリスマス", "バレンタイン"],
+    "patch": ["アップデート", "バージョン", "Ver.", "リリース日", "リリース決定", "サービス開始", "配信日決定", "正式タイトル名公開", "新規コンテンツ", "正式リリース", "正式サービス", "大型更新"],
+    "program": ["予告番組", "生放送", "特別番組", "情報番組", "公式配信", "開発者日誌", "特番"],
+    "gacha": ["ガチャ", "祈願", "跳躍", "変調", "ピックアップ", "スカウト", "限定チャンネル", "復刻", "ヘッドハンティング"],
+    "character": ["キャラクター紹介", "キャラ紹介", "新キャラクター", "新エージェント", "新オペレーター", "天外衛星通信", "エージェント紹介", "オペレーター紹介", "立ち絵", "声優発表", "実戦PV", "キャラクター Title Page"],
+    "event": ["イベント", "無料配布", "ログインして限定", "βテスト", "開催期間", "開催決定", "開催中", "ログインボーナス", "ログイン報酬", "コラボ", "事前登録", "テスト募集", "参加者募集", "交換コード", "シリアルコード"],
+    "maintenance": ["メンテナンス", "不具合", "障害", "緊急", "重要なお知らせ", "お詫び", "開催延期", "配信延期", "リリース延期", "配布のお知らせ"]
+  }
+}

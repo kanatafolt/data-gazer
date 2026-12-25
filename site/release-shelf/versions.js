@@ -90,7 +90,7 @@ function render() {
   }
   for (const [i,b] of Array.from($('#filters').children).entries())
     b.setAttribute('aria-pressed',i===0?!game:gamesList[i-1].game===game)
-  $('.shelf-tabs a').search=game?'?game='+game:''
+  for (const a of document.querySelectorAll('.shelf-tabs a')) a.search=game?'?game='+game:''
   const selected=events.filter(e=>matches(e.version))
   for (const id of ['prev','next','current']) $('#'+id).hidden=!selected.length
   const historyRows=list.filter(matches)

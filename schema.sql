@@ -97,3 +97,14 @@ BEGIN
     revision=lower(hex(randomblob(8)))
   WHERE game=NEW.game AND NEW.cid NOT IN (SELECT value FROM json_each(targets));
 END;
+
+-- Store only identifiers and local classification. X renders the current post.
+CREATE TABLE IF NOT EXISTS x_posts (
+  id TEXT PRIMARY KEY, game TEXT NOT NULL, kind TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS x_cursor (
+  id INTEGER PRIMARY KEY CHECK(id=1), last_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS x_discovery (
+  id INTEGER PRIMARY KEY CHECK(id=1), seen TEXT NOT NULL CHECK(json_valid(seen))
+);

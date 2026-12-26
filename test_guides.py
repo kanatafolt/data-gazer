@@ -25,7 +25,10 @@ class GuidesTest(unittest.TestCase):
         before = db.query(sql, "endfield")
         guides.initialize(db)
         self.assertEqual(before, db.query(sql, "endfield"))
-        self.assertEqual(len(db.query("SELECT * FROM guide_imports")), 7)
+        self.assertEqual(json.loads(db.query(sql, "azur-promilia")[0]["targets"]),
+                         ["@ALE-jl2mr", "@gameplayerzx_jp"])
+        self.assertEqual(len(db.query("SELECT * FROM guide_imports")),
+                         sum(map(len, guides.IMPORTS.values())))
 
     def test_category_upgrade_keeps_saved_lists(self):
         db = DB()
@@ -94,6 +97,7 @@ class GuidesTest(unittest.TestCase):
         self.assertFalse(db.query("SELECT * FROM guide_sources"))
 
     @patch("gazer.youtube.api")
+    @patch.object(guides, "IMPORTS", {})
     def test_handle_merge(self, api):
         db = DB()
         guides.initialize(db)
@@ -106,6 +110,7 @@ class GuidesTest(unittest.TestCase):
 
     @patch("gazer.youtube.api", side_effect=TimeoutError)
     @patch("builtins.print")
+    @patch.object(guides, "IMPORTS", {})
     def test_lookup_failure_keeps_other_creators(self, log, api):
         db = DB()
         guides.initialize(db)

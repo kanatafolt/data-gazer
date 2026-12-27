@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="api" content="WORKER_URL/latest.json">
 <title>総合新着 | Data Gazer</title>
-<link rel="icon" href="../favicon.svg">
+<link rel="icon" href="../favicon.svg?v=2">
 <link rel="stylesheet" href="../menu.css">
 <link rel="stylesheet" href="../reel-shelf/style.css">
 <link rel="stylesheet" href="./style.css">
@@ -16,7 +16,7 @@
 <header><div class="wrap">
   <nav class="site-nav" aria-label="サイト内移動">
     <!-- site-menu -->
-    <a class="logo" href="./"><img src="../favicon.svg" alt="" width="36" height="36">Data Gazer</a>
+    <a class="logo" href="./"><img src="../favicon.svg?v=2" alt="" width="36" height="36">Data Gazer</a>
   </nav>
   <nav class="shelves-nav" aria-label="各サイト">
     <a href="../reel-shelf/"><img src="../reel-shelf/favicon.svg" alt="">Reel Shelf</a>
@@ -33,9 +33,10 @@
     </button>
   </div>
   <nav id="filters" aria-label="ゲーム選択"></nav>
+  <div id="categories" role="group" aria-label="表示カテゴリ"></div>
   <p role="status">読み込み中…</p>
   <section aria-label="動画と記事の新着一覧"></section>
   <button class="more" hidden>続きを表示</button>
-  <footer>動画と記事を公開日時の新しい順に表示しています。日時は日本時間です。</footer>
+  <footer>動画と記事を公開日時の新しい順に表示しています。日本時間の朝5時を区切りに、今日と昨日の投稿に「新着」を表示します。</footer>
 </main>
 </html>

@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="#21213b">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="#444d78">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg { fill: #d1d7ff }
+      .accent { fill: #a58aff }
+    }
+  </style>
   <rect x="2" y="2" width="14" height="14" rx="5"/>
-  <rect x="20" y="2" width="14" height="14" rx="7" fill="#684bec"/>
+  <rect x="20" y="2" width="14" height="14" rx="7" class="accent" fill="#684bec"/>
   <rect x="2" y="20" width="14" height="14" rx="5"/>
   <rect x="20" y="20" width="14" height="14" rx="5"/>
 </svg>

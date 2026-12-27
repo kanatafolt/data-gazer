@@ -176,36 +176,42 @@ async function latest(db, params) {
   const before = Number(params.get('before') || Number.MAX_SAFE_INTEGER)
   const after = params.get('after') || ''
   if (!Number.isSafeInteger(before) || game.length>80 || after.length>4096) return reply(null,400)
+  const hide = params.get('hide') || ''
+  if (hide.length>128) return reply(null,400)
+  const hidden = hide.split(',').filter(Boolean)
   const limit = 48
   const [channels, page] = await db.batch([
-    db.prepare(`SELECT game,meta->>'icon' AS icon FROM channels WHERE ${active} ORDER BY position`),
+    db.prepare(`SELECT game,cid AS channelId,meta->>'icon' AS icon FROM channels WHERE ${active} ORDER BY position`),
     db.prepare(`WITH posts AS (
-      SELECT b.game,'official' AS source,v.value AS item,NULL AS creator
+      SELECT b.game,'official' AS source,v.value AS item,NULL AS creator,NULL AS creatorId
         FROM blocks b JOIN channels c USING(game),json_each(b.payload) v
         WHERE c.${active} AND (?1='' OR b.game=?1)
       UNION ALL
-      SELECT b.game,'guide',v.value,s.meta->>'name'
+      SELECT b.game,'guide',v.value,s.meta->>'name',b.cid
         FROM guide_blocks b JOIN guide_sources s USING(cid),json_each(b.payload) v
         WHERE s.${active} AND (?1='' OR b.game=?1)
       UNION ALL
-      SELECT s.game,'article',a.value,NULL
+      SELECT s.game,'article',a.value,NULL,NULL
         FROM release_shelves s,json_each(s.items) a WHERE ?1='' OR s.game=?1
       UNION ALL
-      SELECT g.value,'media',m.item,NULL
+      SELECT g.value,'media',m.item,NULL,NULL
         FROM media_articles m,json_each(m.item,'$.games') g WHERE ?1='' OR g.value=?1
     ), dated AS (
-      SELECT game,source,item,creator,
+      SELECT game,source,item,creator,creatorId,
+        CASE WHEN source IN ('article','media') THEN source
+             ELSE source||'-'||CASE item->>'type' WHEN 'short' THEN 'short' WHEN 'live' THEN 'live' ELSE 'video' END END AS category,
         CASE WHEN source IN ('article','media') THEN item->>'url'
              ELSE 'https://www.youtube.com/watch?v='||(item->>'id') END AS url,
         CASE WHEN source IN ('article','media') THEN unixepoch(item->>'published')
              ELSE coalesce(unixepoch(item->>'date'),item->>'order') END AS stamp
         FROM posts
     )
-    SELECT url,stamp,group_concat(DISTINCT game) AS games,source,creator,
+    SELECT url,stamp,group_concat(DISTINCT game) AS games,source,category,creator,creatorId,item->>'estimated' AS estimated,
       item->>'title' AS title,coalesce(item->>'thumbnail_url',item->>'thumbnail') AS thumbnail,
       item->>'type' AS type,item->>'duration' AS duration,item->>'kind' AS kind
-    FROM dated WHERE stamp<?2 OR (stamp=?2 AND url>?3)
-    GROUP BY url ORDER BY stamp DESC,url LIMIT ?4`).bind(game,before,after,limit+1)
+    FROM dated WHERE (stamp<?2 OR (stamp=?2 AND url>?3))
+      AND category NOT IN (SELECT value FROM json_each(?5))
+    GROUP BY url ORDER BY stamp DESC,url LIMIT ?4`).bind(game,before,after,limit+1,JSON.stringify(hidden))
   ])
   const items = page.results.slice(0,limit)
   const last = items.at(-1)

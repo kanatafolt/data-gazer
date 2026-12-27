@@ -200,3 +200,33 @@ test('media articles appear for each matching game, separate from official feeds
   assert.deepEqual((await result.json()).map(r=>r.items),[[item],[item],[]])
   assert.equal((await worker.fetch(new Request('https://example.org/x.json'),env)).status,404)
 })
+
+test('latest merges sources by instant, respects game filters, deduplicates and expires videos',async()=>{
+  const {db,env}=setup()
+  db.exec(`CREATE TABLE release_shelves(game TEXT PRIMARY KEY, items TEXT, checked_at TEXT);
+    INSERT INTO channels VALUES('nte',0,'c','{}','{}',unixepoch(),unixepoch(),'r');
+    INSERT INTO guide_games VALUES('nte','NTE',0,'["g"]','{}','{}','r');
+    INSERT INTO guide_sources VALUES('g','{"name":"Author"}',unixepoch(),'r');`)
+  const get=async(q='')=>(await worker.fetch(new Request('https://example.org/latest.json'+q),env)).json()
+  db.prepare("INSERT INTO blocks VALUES('nte','short',0,?)").run(JSON.stringify([
+    {type:'short',id:'vid',title:'short',date:'2026-01-02T02:00:00Z'}]))
+  db.prepare("INSERT INTO guide_blocks VALUES('g','nte','live',0,?)").run(JSON.stringify([
+    {type:'live',id:'live',title:'live',date:'2026-01-02T01:00:00Z'}]))
+  db.prepare("INSERT INTO release_shelves VALUES('nte',?,'today')").run(JSON.stringify([
+    {title:'patch',url:'https://example.org/a',published:'2026-01-02T10:30:00+09:00'}]))
+  const media={games:['genshin','nte'],title:'shared',url:'https://example.org/b',published:'2026-01-02T09:30:00+09:00'}
+  db.prepare('INSERT INTO media_articles VALUES(?,?,?)').run(media.url,media.published,JSON.stringify(media))
+  const {items}=await get()
+  assert.deepEqual(items.map(r=>r.title),['short','patch','live','shared'])
+  assert.equal(items[2].creator,'Author')
+  assert.equal((await get('?game=genshin')).items.length,1)
+  db.exec('UPDATE channels SET full_check=0; UPDATE guide_sources SET full_check=0')
+  assert.deepEqual((await get()).items.map(r=>r.title),['patch','shared'])
+  const many=Array.from({length:60},(_,i)=>({...media,url:'https://example.org/'+i}))
+  db.prepare("UPDATE release_shelves SET items=?").run(JSON.stringify(many))
+  const first=await get()
+  const second=await get('?'+new URLSearchParams(first.next))
+  assert.equal(first.items.length,48)
+  assert.equal(second.next,null)
+  assert.equal(new Set([...first.items,...second.items].map(i=>i.url)).size,61)
+})

@@ -169,6 +169,50 @@ function listHeaders(kind, revision) {
   }
 }
 
+// Page by publication time and URL so a new post cannot shift earlier pages.
+// Filter before grouping: a shared video or article belongs to each matching game.
+async function latest(db, params) {
+  const game = params.get('game') || ''
+  const before = Number(params.get('before') || Number.MAX_SAFE_INTEGER)
+  const after = params.get('after') || ''
+  if (!Number.isSafeInteger(before) || game.length>80 || after.length>4096) return reply(null,400)
+  const limit = 48
+  const [channels, page] = await db.batch([
+    db.prepare(`SELECT game,meta->>'icon' AS icon FROM channels WHERE ${active} ORDER BY position`),
+    db.prepare(`WITH posts AS (
+      SELECT b.game,'official' AS source,v.value AS item,NULL AS creator
+        FROM blocks b JOIN channels c USING(game),json_each(b.payload) v
+        WHERE c.${active} AND (?1='' OR b.game=?1)
+      UNION ALL
+      SELECT b.game,'guide',v.value,s.meta->>'name'
+        FROM guide_blocks b JOIN guide_sources s USING(cid),json_each(b.payload) v
+        WHERE s.${active} AND (?1='' OR b.game=?1)
+      UNION ALL
+      SELECT s.game,'article',a.value,NULL
+        FROM release_shelves s,json_each(s.items) a WHERE ?1='' OR s.game=?1
+      UNION ALL
+      SELECT g.value,'media',m.item,NULL
+        FROM media_articles m,json_each(m.item,'$.games') g WHERE ?1='' OR g.value=?1
+    ), dated AS (
+      SELECT game,source,item,creator,
+        CASE WHEN source IN ('article','media') THEN item->>'url'
+             ELSE 'https://www.youtube.com/watch?v='||(item->>'id') END AS url,
+        CASE WHEN source IN ('article','media') THEN unixepoch(item->>'published')
+             ELSE coalesce(unixepoch(item->>'date'),item->>'order') END AS stamp
+        FROM posts
+    )
+    SELECT url,stamp,group_concat(DISTINCT game) AS games,source,creator,
+      item->>'title' AS title,coalesce(item->>'thumbnail_url',item->>'thumbnail') AS thumbnail,
+      item->>'type' AS type,item->>'duration' AS duration,item->>'kind' AS kind
+    FROM dated WHERE stamp<?2 OR (stamp=?2 AND url>?3)
+    GROUP BY url ORDER BY stamp DESC,url LIMIT ?4`).bind(game,before,after,limit+1)
+  ])
+  const items = page.results.slice(0,limit)
+  const last = items.at(-1)
+  const next = page.results.length>limit ? {before:last.stamp,after:last.url} : null
+  return reply(JSON.stringify({channels:channels.results,items,next}))
+}
+
 async function serve(request, db) {
   const path = new URL(request.url).pathname
   if (request.method === 'OPTIONS') return reply(null,204)
@@ -181,6 +225,7 @@ async function serve(request, db) {
   if (['/catalog','/guides/catalog','/guides/channels'].includes(path) && request.method === 'PUT')
     return save(request,db,path)
   if (request.method !== 'GET') return reply(null,405)
+  if (path === '/latest.json') return latest(db,new URL(request.url).searchParams)
   if (path === '/media.json') {
     const {results}=await db.prepare(`WITH ranked AS (
       SELECT j.value AS game,item,row_number() OVER (PARTITION BY j.value ORDER BY published DESC,url) AS pos

@@ -186,7 +186,16 @@ class Storage(unittest.TestCase):
             out = Path(path) / "site"
             build(out, "https://data-gazer-official.example.workers.dev")
             shelf = out / "release-shelf"
-            for notice in [shelf / "privacy.html", shelf.parent / "privacy.html"]:
+            latest = (out / "latest/index.html").read_text()
+            self.assertIn("location.replace('./latest/'", (out / "index.html").read_text())
+            self.assertIn("location.replace('./official/'", (out / "reel-shelf/index.html").read_text())
+            self.assertIn("location.replace('./all/'", (shelf / "index.html").read_text())
+            self.assertIn("https://data-gazer-official.example.workers.dev/latest.json", latest)
+            self.assertIn('href="../reel-shelf/"', latest)
+            self.assertIn('href="../release-shelf/"', latest)
+            for source in ["release-shelf/all", "reel-shelf/official", "reel-shelf/guides"]:
+                self.assertIn('href="../../latest/"', (out / source / "index.html").read_text())
+            for notice in [shelf / "privacy.html", out / "privacy.html", out / "latest/privacy.html"]:
                 content = notice.read_text()
                 self.assertLess(content.index('id="back"'), content.index('back.href ='))
                 self.assertLess(content.index('back.href ='), content.index('<h1>'))

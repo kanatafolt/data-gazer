@@ -15,8 +15,9 @@ def build(output, endpoint):
     shutil.copytree(ROOT / "site", output)
     # Set the return URL as soon as the back link exists, before it can be clicked.
     script = (output / "privacy.js").read_text()
-    for notice in (output / "privacy.html", output / "release-shelf/privacy.html"):
+    for notice in (output / "privacy.html", output / "release-shelf/privacy.html", output / "latest/privacy.html"):
         notice.write_text(notice.read_text().replace("<!-- return-page -->", f"<script>\n{script}</script>"))
+    build_latest(output, endpoint)
     build_releases(output, endpoint)
     shelf = output / "reel-shelf"
     template = (shelf / "index.html").read_text()
@@ -27,7 +28,27 @@ def build(output, endpoint):
     for folder in ("official", "guides"):
         (shelf / folder).mkdir()
         render(shelf / folder / "index.html", template, endpoint, folder)
-    (shelf / "index.html").write_text((output / "index.html").read_text().replace("./reel-shelf/official/", "./official/"))
+    (shelf / "index.html").write_text((output / "index.html").read_text().replace("./latest/", "./official/").replace("Data Gazer", "Reel Shelf"))
+
+
+def build_latest(output, endpoint):
+    page = output / "latest"
+    menu = (ROOT / "shared/menu.html").read_text()
+    menu = menu.replace('href="../"', 'href="../reel-shelf/"').replace(
+        'src="../favicon.svg"', 'src="../reel-shelf/favicon.svg"').replace('../../', '../')
+    menu = re.sub(r'<p class="menu-note">.*?</p>',
+                  '<p class="menu-note">Reel Shelf の動画と Release Shelf の記事を公開日時順に表示しています。</p>', menu)
+    games = (ROOT / "shared/games.json").read_text()
+    helpers = (output / "release-shelf/common.js").read_text()
+    app = page / "app.js"
+    app.write_text(f"const games = {games};\n" + helpers + app.read_text())
+    index = page / "index.html"
+    html = index.read_text().replace("<!-- site-menu -->", menu).replace("WORKER_URL", endpoint)
+    for asset in ("./app.js", "./style.css", "../reel-shelf/style.css", "../menu.css",
+                  "../menu.js", "../theme.css", "../theme.js"):
+        digest = hashlib.sha256((page / asset).read_bytes()).hexdigest()[:16]
+        html = html.replace(f'"{asset}"', f'"{asset}?v={digest}"')
+    index.write_text(html)
 
 
 def build_releases(output, endpoint):
@@ -84,8 +105,8 @@ def build_releases(output, endpoint):
         (target / "index.html").write_text(html)
     articles.unlink()
     (shelf / "weeks.html").unlink()
-    redirect = (output / "index.html").read_text().replace("./reel-shelf/official/", "./all/")
-    (shelf / "index.html").write_text(redirect.replace("Reel Shelf", "Release Shelf"))
+    redirect = (output / "index.html").read_text().replace("./latest/", "./all/")
+    (shelf / "index.html").write_text(redirect.replace("Data Gazer", "Release Shelf"))
 
 
 def render(index, html, endpoint, folder):

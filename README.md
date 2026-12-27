@@ -1,5 +1,7 @@
 # Data Gazer
 
+[総合新着](https://kanatafolt.github.io/data-gazer/latest/) はトップの転送先です。公式動画・攻略動画（ショートとライブ含む）、公式記事・メディア記事を日本時間の新着順で48件ずつ表示します。ゲームを選択するとそのゲームの投稿に絞り込みます。複数のゲームに関連する同じリンクは1件にまとめます。
+
 [Reel Shelf を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/official/) · [攻略動画を開く](https://kanatafolt.github.io/data-gazer/reel-shelf/guides/) · [収集状況](https://github.com/kanatafolt/data-gazer/actions/workflows/youtube.yml) · [公開状況](https://github.com/kanatafolt/data-gazer/actions/workflows/pages.yml)
 
 公式ゲーム動画を新着順・ゲーム別・シリーズ別・キャラ別に整理します。シリーズとキャラの個別ページでは「公開日時」を押すたびに新しい順（↓）と古い順（↑）が切り替わります。検索、ゲーム選択、グリッドとリスト、詳細ページ、分類編集を利用できます。表示タブ・ゲーム・動画種別は URL に反映され、再読み込みや共有時にも復元されます。「新着」は日本時間の朝5時を区切りに今日と昨日の投稿です。ショートとライブは初めて選んだときに読み込みます。タイトルにポインターを置くと概要の抜粋も確認できます。

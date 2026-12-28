@@ -27,6 +27,8 @@ class GuidesTest(unittest.TestCase):
         self.assertEqual(before, db.query(sql, "endfield"))
         self.assertEqual(json.loads(db.query(sql, "azur-promilia")[0]["targets"]),
                          ["@ALE-jl2mr", "@gameplayerzx_jp"])
+        self.assertEqual(json.loads(db.query(sql, "silver-palace")[0]["targets"]),
+                         ["@yomichi_games", "@sabchbch"])
         self.assertEqual(len(db.query("SELECT * FROM guide_imports")),
                          sum(map(len, guides.IMPORTS.values())))
 

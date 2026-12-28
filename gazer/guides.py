@@ -25,6 +25,7 @@ SEEDS = {
 }
 SOMEN = "UC-z9BHSVtBEOJPkGBIfEPSA"
 IMPORTS = {
+    "silver-palace": ["@yomichi_games", "@sabchbch"],  # ヨミチ、サブチぴょんぴょん
     "azur-promilia": ["@ALE-jl2mr", "@gameplayerzx_jp"],
     "genshin": [SOMEN],
     "zenless-zone-zero": ["UC0TOVRqRVGARXitK8GNqv7A"],  # うおうおちゃんねる
